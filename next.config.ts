@@ -6,6 +6,8 @@ import type { NextConfig } from 'next';
 // /odoo, and each config.json environment with a "grn" key at /odoo/<key> (the app's picker reads
 // the same list), so a changed Odoo.sh test URL is updated in config.json only.
 const production = (process.env.GRN_ODOO_URL || 'https://harleys.odoo.com').replace(/\/+$/, '');
+// Odoo the Projects web app (public/projects, built by scripts/build-projects-web.sh) talks to at /pm.
+const projectsOdoo = (process.env.PM_ODOO_URL || 'https://jump-tiring-defection.ngrok-free.dev').replace(/\/+$/, '');
 const environments: { grn?: string; url: string }[] =
   JSON.parse(readFileSync(join(process.cwd(), 'public/config.json'), 'utf8')).brand.environments;
 
@@ -23,6 +25,12 @@ const nextConfig: NextConfig = {
       { source: '/audit', destination: '/audit.html' },
       { source: '/app', destination: '/app/index.html' },
       { source: '/app/', destination: '/app/index.html' },
+      { source: '/projects', destination: '/projects/index.html' },
+      { source: '/projects/', destination: '/projects/index.html' },
+      // Projects app: every Odoo route it calls (/web/..., /mail/...), so the session cookie is this site's own.
+      { source: '/pm/:path*', destination: `${projectsOdoo}/:path*` },
+      // Odoo's /web/login redirects to itself without the /pm prefix (the app's form sign-in fallback).
+      { source: '/web/login', destination: `${projectsOdoo}/web/login` },
       // The app's API only, on this site's own origin: no CORS, and Odoo needs no change.
       { source: '/odoo/harleys/mobile/:path*', destination: `${production}/harleys/mobile/:path*` },
       ...environments
