@@ -40,6 +40,23 @@
       "featured": true
     },
     {
+      "name": "Harleys Projects (Android)",
+      "url": "downloads/harleys-projects.apk",
+      "download": "harleys-projects.apk",
+      "icon": "phone",
+      "status": "Online",
+      "environment": "Development · Odoo Projects · v0.1.0 · 21.0 MB",
+      "featured": true
+    },
+    {
+      "name": "Harleys Projects (Web)",
+      "url": "projects/",
+      "icon": "phone",
+      "status": "Online",
+      "environment": "Development · Odoo Projects · open in Safari or Chrome, then Add to Home Screen",
+      "featured": true
+    },
+    {
       "name": "Daily Updates",
       "url": "updates",
       "icon": "board",
@@ -82,6 +99,20 @@
     }
   ],
   "recentUpdates": [
+    {
+      "date": "2026-11-25",
+      "title": "Harleys Projects (Web) is live",
+      "description": "The Projects app now runs in the browser: projects, boards, tasks, My Day and My tasks, signed in with your Odoo login. Open it in Chrome or Safari, then Add to Home Screen to use it like an app.",
+      "link": "projects/",
+      "linkLabel": "Open the web app"
+    },
+    {
+      "date": "2026-11-25",
+      "title": "Harleys Projects app for Android v0.1.0",
+      "description": "Download the Projects app for Android phones (21.0 MB). If you already have it, install over the old app; you stay signed in.",
+      "link": "downloads/harleys-projects.apk",
+      "linkLabel": "Download v0.1.0"
+    },
     {
       "date": "2026-11-17",
       "title": "Harley's GRN app v5.4.0: custom & bulk orders",
