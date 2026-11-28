@@ -6,7 +6,7 @@
     "environments": [
       { "name": "UAT Test", "url": "https://harleys-harley-test-42100209.dev.odoo.com/", "environment": "UAT Testing", "grn": "uat" },
       { "name": "Integration Test", "url": "https://harleys-harley-test2-41772132.dev.odoo.com", "environment": "Integration Testing", "grn": "integration" },
-      { "name": "Dev Link", "url": "https://jump-tiring-defection.ngrok-free.dev/", "environment": "Development", "grn": "dev", "db": "odoo-e",
+      { "name": "Dev Link", "url": "https://jump-tiring-defection.ngrok-free.dev/", "environment": "Development", "grn": "dev", "db": "odoo-e", "serves": ["projects", "updates"],
         "_disabledLinks": [
           { "label": "Public", "url": "https://dev.harleys.com:8443/web/login" },
           { "label": "Office", "url": "https://192.168.10.159:8443/web/login" }

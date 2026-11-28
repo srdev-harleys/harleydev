@@ -1,5 +1,7 @@
 import 'server-only';
 
+import site from '../public/config.json';
+
 // Server-side client for the inhouse Odoo's /harleys/daily-updates endpoint (harleys_customization).
 // The token never leaves the server; the browser only ever talks to /api/updates.
 
@@ -38,6 +40,11 @@ export type DailyUpdates = {
   }[];
 };
 
+// The Odoo that serves the updates: the config.json environment marked "serves": ["updates", ...], with its
+// "db"; ODOO_URL / ODOO_DB only when none is.
+const updatesEnv = (site.brand.environments as { url: string; db?: string; serves?: string[] }[])
+  .find((env) => env.serves?.includes('updates'));
+
 const TIMEOUT_MS = 10_000; // a dead ngrok tunnel must fail fast, not hang the page
 
 export async function fetchDailyUpdates(date?: string): Promise<DailyUpdates> {
@@ -45,11 +52,11 @@ export async function fetchDailyUpdates(date?: string): Promise<DailyUpdates> {
 }
 
 async function getJson<T>(path: string, params: Record<string, string>): Promise<T> {
-  const base = process.env.ODOO_URL;
+  const base = updatesEnv?.url ?? process.env.ODOO_URL;
   const token = process.env.HARLEYS_PORTAL_TOKEN;
   if (!base || !token) throw new OdooError('not_configured', 'ODOO_URL / HARLEYS_PORTAL_TOKEN not set');
 
-  const db = process.env.ODOO_DB; // needed once the server holds more than one database
+  const db = updatesEnv ? updatesEnv.db : process.env.ODOO_DB; // the server holds more than one database
 
   const url = new URL(path, base);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);

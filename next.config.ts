@@ -6,10 +6,12 @@ import type { NextConfig } from 'next';
 // /odoo, and each config.json environment with a "grn" key at /odoo/<key> (the app's picker reads
 // the same list), so a changed Odoo.sh test URL is updated in config.json only.
 const production = (process.env.GRN_ODOO_URL || 'https://harleys.odoo.com').replace(/\/+$/, '');
-// Odoo the Projects web app (public/projects, built by scripts/build-projects-web.sh) talks to at /pm.
-const projectsOdoo = (process.env.PM_ODOO_URL || 'https://jump-tiring-defection.ngrok-free.dev').replace(/\/+$/, '');
-const environments: { grn?: string; url: string }[] =
+const environments: { grn?: string; url: string; serves?: string[] }[] =
   JSON.parse(readFileSync(join(process.cwd(), 'public/config.json'), 'utf8')).brand.environments;
+// Odoo the Projects web app (public/projects, built by scripts/build-projects-web.sh) talks to at /pm: the
+// config.json environment that "serves" projects (PM_ODOO_URL only when none does).
+const projectsEnv = environments.find((env) => env.serves?.includes('projects'));
+const projectsOdoo = projectsEnv ? new URL(projectsEnv.url).origin : (process.env.PM_ODOO_URL || '').replace(/\/+$/, '');
 
 // The launcher and docs are plain static files under public/, served as they were before
 // Next.js; these rewrites only give the HTML pages their clean URLs. The customers' ordering site
@@ -28,9 +30,11 @@ const nextConfig: NextConfig = {
       { source: '/projects', destination: '/projects/index.html' },
       { source: '/projects/', destination: '/projects/index.html' },
       // Projects app: every Odoo route it calls (/web/..., /mail/...), so the session cookie is this site's own.
-      { source: '/pm/:path*', destination: `${projectsOdoo}/:path*` },
-      // Odoo's /web/login redirects to itself without the /pm prefix (the app's form sign-in fallback).
-      { source: '/web/login', destination: `${projectsOdoo}/web/login` },
+      ...(projectsOdoo ? [
+        { source: '/pm/:path*', destination: `${projectsOdoo}/:path*` },
+        // Odoo's /web/login redirects to itself without the /pm prefix (the app's form sign-in fallback).
+        { source: '/web/login', destination: `${projectsOdoo}/web/login` },
+      ] : []),
       // The app's API only, on this site's own origin: no CORS, and Odoo needs no change.
       { source: '/odoo/harleys/mobile/:path*', destination: `${production}/harleys/mobile/:path*` },
       ...environments
