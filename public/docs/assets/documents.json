@@ -45,6 +45,12 @@
       "description": "Standard Operating Procedure for raising EUR Purchase Orders in an INR company — currency and rate setup, vendor billing, customs/IGST and landed costs, foreign payments, exchange gain/loss and month-end revaluation.",
       "updated": "2026-11-05",
       "userGuide": "exchange-rate-sop/user-guide.html"
+    },
+    {
+      "title": "NCR Split — Haryana Update, New Uttar Pradesh and Delhi Companies",
+      "description": "How to update the existing NCR company to Haryana (branch name, HARLEYS-HR contact reference, warehouse and operation types) and create new Uttar Pradesh and Delhi companies, each with its own contact, warehouse and user access.",
+      "updated": "2026-12-02",
+      "userGuide": "ncr-state-companies/user-guide.html"
     }
   ]
 }

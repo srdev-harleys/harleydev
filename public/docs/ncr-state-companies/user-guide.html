@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NCR to Haryana, and New Uttar Pradesh and Delhi Companies</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">User Guide — Harleys Odoo 19 Enterprise</p>
+    <h1>Updating the NCR Company to Haryana and Creating Uttar Pradesh and Delhi Companies</h1>
+    <p class="dek">How to split the single NCR company across its three states in Odoo: the existing NCR company becomes Haryana, and new companies are created for Uttar Pradesh and Delhi, each with its own contact and warehouse.</p>
+    <div class="meta">
+      <span><b>Applies to</b> Odoo – Settings, Contacts and Inventory</span>
+      <span><b>Audience</b> Odoo administrators with access to Settings and Inventory configuration</span>
+      <span><b>Version</b> 1.0</span>
+      <span><b>Date</b> 02 December 2026</span>
+      <span><b>Reading time</b> ~8 minutes</span>
+    </div>
+  </header>
+
+  <nav class="toc" aria-labelledby="contents-title">
+    <b id="contents-title">Contents</b>
+    <ol>
+      <li><a href="#purpose">Purpose</a></li>
+      <li><a href="#summary">Summary of changes</a></li>
+      <li><a href="#before">Before you begin</a></li>
+      <li><a href="#part-1">Part 1 – Update the NCR company to Haryana</a></li>
+      <li><a href="#part-2">Part 2 – Create the Uttar Pradesh and Delhi companies</a></li>
+      <li><a href="#checklist">Verification checklist</a></li>
+      <li><a href="#confirm">Points to confirm</a></li>
+    </ol>
+  </nav>
+
+  <section id="purpose">
+    <h2>1. Purpose</h2>
+    <p>Harleys currently has one NCR company. The NCR operations are split across three states: Haryana, Uttar Pradesh and Delhi. This guide explains how to set this up in Odoo:</p>
+    <ul>
+      <li><strong>Haryana:</strong> the existing NCR company is updated to Haryana. No new company is created.</li>
+      <li><strong>Uttar Pradesh and Delhi:</strong> new companies are created, each with its own contact and warehouse.</li>
+    </ul>
+  </section>
+
+  <section id="summary">
+    <h2>2. Summary of changes</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">State</th><th scope="col">Action</th><th scope="col">Contact reference</th><th scope="col">Warehouse</th><th scope="col">Operation types</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Haryana</td><td>Update existing NCR company</td><td>HARLEYS-HR</td><td>NCR &rarr; HR</td><td>NCR &rarr; HR</td></tr>
+        <tr><td>Uttar Pradesh</td><td>Create new company</td><td>HARLEYS-UP *</td><td>New: UP *</td><td>Created with warehouse</td></tr>
+        <tr><td>Delhi</td><td>Create new company</td><td>HARLEYS-DL *</td><td>New: DL *</td><td>Created with warehouse</td></tr>
+      </tbody>
+    </table>
+    <p>* Suggested codes following the HR pattern. Confirm before use (see <a href="#confirm">section 7</a>).</p>
+  </section>
+
+  <section id="before">
+    <h2>3. Before you begin</h2>
+    <ul>
+      <li>Make sure you are logged in as a user with Administration (Settings) rights and Inventory Administrator rights.</li>
+      <li>Have the exact legal names, addresses and GSTINs ready for the Haryana, Uttar Pradesh and Delhi companies.</li>
+      <li>Where possible, try the steps on a test database first, and carry them out on the live database at a quiet time.</li>
+      <li>Let users of the NCR company know that names will change from NCR to HR.</li>
+    </ul>
+    <div class="callout">
+      <b>Note</b>
+      Renaming updates the names shown from now on. Documents already created (for example past receipts or deliveries) keep the references they were created with.
+    </div>
+  </section>
+
+  <section id="part-1">
+    <h2>4. Part 1 – Update the NCR company to Haryana</h2>
+    <p>Complete these four steps in order. Do not create a new company for Haryana.</p>
+
+    <h3><span class="step-num">1.1</span> Update the company name in the branch</h3>
+    <ol>
+      <li>Go to <strong>Settings &rarr; Users &amp; Companies &rarr; Companies</strong>.</li>
+      <li>Open the main company.</li>
+      <li>Open the <strong>Branches</strong> tab.</li>
+      <li>Select the NCR branch company.</li>
+      <li>In the branch form, change the <strong>Company Name</strong> from the NCR name to the Haryana name.</li>
+      <li>Click <strong>Save</strong>.</li>
+    </ol>
+
+    <h3><span class="step-num">1.2</span> Update the contact reference</h3>
+    <ol>
+      <li>Go to <strong>Contacts</strong>.</li>
+      <li>Search for the NCR company contact and open it.</li>
+      <li>Change the <strong>Reference</strong> field to <strong>HARLEYS-HR</strong>.</li>
+      <li>Update any other NCR details on the contact so they match Haryana, for example name, address and GSTIN.</li>
+      <li>Click <strong>Save</strong>.</li>
+    </ol>
+
+    <h3><span class="step-num">1.3</span> Rename the warehouse</h3>
+    <ol>
+      <li>Go to <strong>Inventory &rarr; Configuration &rarr; Warehouses</strong>.</li>
+      <li>Open the NCR warehouse.</li>
+      <li>Change the warehouse name from NCR to HR. Update the <strong>Short Name</strong> as well if it contains NCR.</li>
+      <li>Click <strong>Save</strong>.</li>
+    </ol>
+
+    <h3><span class="step-num">1.4</span> Rename the operation types</h3>
+    <ol>
+      <li>Go to <strong>Inventory &rarr; Configuration &rarr; Operation Types</strong>.</li>
+      <li>Search for <strong>NCR</strong> to list every operation type of the NCR warehouse (for example Receipts, Delivery Orders, Internal Transfers).</li>
+      <li>Open each one and replace NCR with HR in the name.</li>
+      <li>Click <strong>Save</strong> on each, and repeat until no operation type shows NCR.</li>
+    </ol>
+  </section>
+
+  <section id="part-2">
+    <h2>5. Part 2 – Create the Uttar Pradesh and Delhi companies</h2>
+    <p>The UP and Delhi companies are created new; nothing is updated. Complete steps 2.1 to 2.4 once for Uttar Pradesh, then repeat them for Delhi.</p>
+
+    <h3><span class="step-num">2.1</span> Create the company</h3>
+    <ol>
+      <li>Go to <strong>Settings &rarr; Users &amp; Companies &rarr; Companies</strong> and open the main company.</li>
+      <li>On the <strong>Branches</strong> tab, add a new branch company.</li>
+      <li>Enter the company name, address, state, GSTIN and currency (INR).</li>
+      <li>Click <strong>Save</strong>.</li>
+    </ol>
+
+    <h3><span class="step-num">2.2</span> Set up the contact</h3>
+    <ol>
+      <li>Go to <strong>Contacts</strong> and open the contact for the new company. Odoo creates it automatically with the company.</li>
+      <li>Set the <strong>Reference</strong> to <strong>HARLEYS-UP</strong> (Uttar Pradesh) or <strong>HARLEYS-DL</strong> (Delhi).</li>
+      <li>Check the address and GSTIN, then click <strong>Save</strong>.</li>
+    </ol>
+
+    <h3><span class="step-num">2.3</span> Create the warehouse</h3>
+    <ol>
+      <li>Use the company switcher in the top bar to select the new company.</li>
+      <li>Go to <strong>Inventory &rarr; Configuration &rarr; Warehouses</strong> and click <strong>New</strong>.</li>
+      <li>Enter the warehouse name and <strong>Short Name</strong> (UP or DL) and the address.</li>
+      <li>Click <strong>Save</strong>. Odoo creates the warehouse’s operation types automatically.</li>
+      <li>Go to <strong>Inventory &rarr; Configuration &rarr; Operation Types</strong> and check that the new operation types show the correct UP or DL name.</li>
+    </ol>
+
+    <h3><span class="step-num">2.4</span> Give users access (recommended)</h3>
+    <ol>
+      <li>Go to <strong>Settings &rarr; Users &amp; Companies &rarr; Users</strong>.</li>
+      <li>Open each user who works for the new company and add it under <strong>Allowed Companies</strong>.</li>
+      <li>Click <strong>Save</strong>.</li>
+    </ol>
+  </section>
+
+  <section id="checklist">
+    <h2>6. Verification checklist</h2>
+    <table>
+      <thead>
+        <tr><th scope="col">Check</th><th scope="col">Haryana</th><th scope="col">UP</th><th scope="col">Delhi</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Company name is correct in Settings &rarr; Companies (branch)</td><td>☐</td><td>☐</td><td>☐</td></tr>
+        <tr><td>Contact reference is HARLEYS-HR / HARLEYS-UP / HARLEYS-DL</td><td>☐</td><td>☐</td><td>☐</td></tr>
+        <tr><td>Contact address and GSTIN are correct</td><td>☐</td><td>☐</td><td>☐</td></tr>
+        <tr><td>Warehouse name and Short Name are HR / UP / DL</td><td>☐</td><td>☐</td><td>☐</td></tr>
+        <tr><td>No operation type still shows NCR</td><td>☐</td><td>n/a</td><td>n/a</td></tr>
+        <tr><td>Operation types exist for the new warehouse</td><td>n/a</td><td>☐</td><td>☐</td></tr>
+        <tr><td>Users can switch to the company and see its warehouse</td><td>☐</td><td>☐</td><td>☐</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="confirm">
+    <h2>7. Points to confirm</h2>
+    <ul>
+      <li>The exact legal company names for Haryana, Uttar Pradesh and Delhi.</li>
+      <li>Whether HARLEYS-UP / HARLEYS-DL and the UP / DL warehouse codes are the agreed codes.</li>
+      <li>Which other fields on the Haryana contact need updating besides the reference (the source instructions were cut off at this point).</li>
+      <li>Whether document sequence prefixes containing NCR should also change to HR for new documents.</li>
+    </ul>
+  </section>
+
+  <footer>
+    User guide — Harleys Odoo 19 Enterprise. <a href="ncr-state-companies.docx">Download the source guide (Word)</a>.
+  </footer>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>
