@@ -59,6 +59,13 @@
       "userGuide": "custom-bulk-orders/user-guide.html",
       "developerGuide": "custom-bulk-orders/developer-guide.html",
       "testingGuide": "custom-bulk-orders/testing-guide.html"
+    },
+    {
+      "title": "Production Plan Report",
+      "description": "The planning team's Excel process in Odoo: Indent + Sale Order demand, scheduled vs actual Manufacturing output, Production-to-Store transfers (CP-CS Qty) and Store dispatch split into Planned and Actual — with the exact formula behind every column and how to test it against the real records.",
+      "updated": "2026-12-03",
+      "userGuide": "production-plan-report/user-guide.html",
+      "developerGuide": "production-plan-report/developer-guide.html"
     }
   ]
 }

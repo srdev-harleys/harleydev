@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Production Plan Report — Implementation Reference</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">Implementation Reference — Harleys Odoo 19 Enterprise</p>
+    <h1>Production Plan Report</h1>
+    <p class="dek">A read-only, SQL-free Python report (<code>ProductionPlanReport</code>) that reproduces the planning team's manual Excel process: Indent + Sale Order demand, scheduled/actual Manufacturing output, inbound Production&rarr;Store transfers, and outbound Store dispatch (planned vs actual), all keyed to one Delivery Date for one Central Store/Central Production pair.</p>
+    <div class="meta">
+      <span><b>Module</b> harleys_reports</span>
+      <span><b>File</b> <code>harleys_reports/models/reports/production_plan_report.py</code></span>
+      <span><b>Report key</b> <code>detailed_dispatch_report</code> &middot; <b>Status</b> Branch <code>dev</code>, uncommitted</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#problem">The problem this reproduces</a></li>
+      <li><a href="#architecture">Architecture</a></li>
+      <li><a href="#pairing">Store/Production pairing</a></li>
+      <li><a href="#sources">Data sources and formulas</a></li>
+      <li><a href="#dispatch">Planned vs Actual Dispatch, in detail</a></li>
+      <li><a href="#pipeline">Row-building pipeline</a></li>
+      <li><a href="#ui">UI contract: columns, grouping, drilldown</a></li>
+      <li><a href="#changes">Recent changes</a></li>
+      <li><a href="#verify">How to verify a change here</a></li>
+      <li><a href="#files">File reference</a></li>
+      <li><a href="#limitations">Known limitations / open items</a></li>
+    </ol>
+  </nav>
+
+  <section id="problem">
+    <h2>1. The problem this reproduces</h2>
+    <p>Before this report, the planning team built a daily plan by hand in <code>Mfg_Dispatch_Output.xlsx</code>: they summed Indent and Sale Order demand for a date, compared it against what Production had scheduled, and tracked what had actually moved in from Production and out to dispatch. <code>ProductionPlanReport</code> reproduces that exact methodology in Odoo, row for row, rather than inventing a new one — net/outstanding quantities and BoM component explosion are deliberately out of scope (see git history around <code>TKT-1260</code>/<code>TKT-1311</code> if that's ever revisited).</p>
+    <div class="callout">
+      <b>No warehouse link between demand and production</b>
+      Indent Request and Sale Order both always record the <b>Central Store</b> as their warehouse — never the Central Production that will actually make the goods. The only thing tying the two together is the shared city code in the warehouse's own <code>code</code> field (e.g. <code>HYD-CS</code> paired with <code>HYD-CP</code>), the same convention <code>mfg_production_transfer_dispatch.py</code> already relies on. This report reuses that pairing rather than re-deriving it.
+    </div>
+  </section>
+
+  <section id="architecture">
+    <h2>2. Architecture</h2>
+    <p><code>ProductionPlanReport(SqlRowsReportMixin, ReportProvider)</code>, registered via <code>@register_report</code> under <code>key = "detailed_dispatch_report"</code>. It is a plain Python report — <code>search_read</code> over several models, aggregated in Python — not a SQL view, despite the mixin name (<code>SqlRowsReportMixin</code> supplies shared row/sort/export plumbing used across <code>harleys_reports</code>, not a raw SQL query here).</p>
+    <p>Served to the frontend as an <code>ir.actions.client</code> (<code>action_harleys_report_detailed_dispatch</code>, tag <code>harleys_reports.app</code>), under menu <b>Harleys Reports &rarr; Inventory Reports &rarr; Production Plan Report</b> (<code>views/reports_menus.xml</code>, <code>views/reports_actions.xml</code>). The generic <code>harleys_reports.app</code> client component resolves everything from <code>metadata()</code>, <code>get_grouped_rows()</code>/<code>get_rows()</code> and <code>get_drilldown_action()</code> — no report-specific frontend code exists for this report.</p>
+    <table>
+      <thead><tr><th>Class attribute</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>model_name = "indent.request.line"</code></td><td>Access-check anchor only (required by the mixin); the report itself reads six different models.</td></tr>
+        <tr><td><code>_central_stores</code>, <code>_warehouse_pairs</code>, <code>_pair_label</code></td><td>Grabbed verbatim from <code>ReturnableItemsReconciliationReport</code> / <code>MfgProductionTransferDispatchReport</code> via <code>staticmethod()</code> re-binding, so the Store/Production pairing can never silently disagree between reports.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="pairing">
+    <h2>3. Store/Production pairing</h2>
+    <pre><code>_warehouse_pairs()  # [(central_store, central_production), ...]
+# each allowed warehouse whose code ends "CS" (e.g. HYD-CS), paired with the allowed
+# warehouse of the same company whose code is the same prefix + "CP" (HYD-CP)
+_pair_label(store, production)  # f"{store.name} & {production.name}"</code></pre>
+    <p>The <b>Central Store &amp; Central Production</b> filter (<code>warehouse_pair_id</code>, radio, required) resolves through <code>_pick_pair()</code> to a <code>(store, production)</code> tuple, stored in normalized filters as <code>values["store"]</code> / <code>values["production"]</code> and used by every row-building method below.</p>
+  </section>
+
+  <section id="sources">
+    <h2>4. Data sources and formulas</h2>
+    <p>Verbatim from the report's own <code>metadata()["sidebar_note"]</code> — keep this table and that string in sync if either changes.</p>
+    <table>
+      <thead><tr><th>Column</th><th>Model / method</th><th>Formula</th></tr></thead>
+      <tbody>
+        <tr><td><b>Indent Qty</b></td><td><code>indent.request.line</code> (<code>_indent_rows</code>)</td><td><code>SUM(product_qty)</code> where the line's own state is Approved/locked or Closed, the request's Delivery From = Store, Receiving Date = Delivery Date.</td></tr>
+        <tr><td><b>SO Qty</b></td><td><code>sale.order.line</code> (<code>_sale_rows</code>)</td><td><code>SUM(product_uom_qty)</code> where order state is Sale Order/Done, order Warehouse = Store, Commitment Date = Delivery Date.</td></tr>
+        <tr><td><b>Demand Qty</b></td><td>computed</td><td>Indent Qty + SO Qty.</td></tr>
+        <tr><td><b>To Produce</b></td><td><code>mrp.production</code> (<code>_production_rows</code>)</td><td><code>SUM(product_qty)</code> for MOs at the paired Production, state not Draft/Cancelled, <code>date_start</code> on Delivery Date + MFG Offset.</td></tr>
+        <tr><td><b>Produced</b></td><td><code>mrp.production</code> (<code>_production_rows</code>)</td><td><code>SUM(qty_produced)</code> on those same MOs.</td></tr>
+        <tr><td><b>CP-CS Qty</b></td><td><code>stock.move.line</code> (<code>_transfer_rows</code>)</td><td><code>SUM(quantity_product_uom)</code>, done moves from Production into the Store, move <code>date</code> = Delivery Date.</td></tr>
+        <tr><td><b>Pln Dis Qty</b></td><td><code>stock.move</code> (<code>_dispatch_rows(actual=False)</code>)</td><td><code>SUM(product_qty)</code>, non-cancelled moves out of the Store (not into the paired Production), picking <code>scheduled_date</code> = Delivery Date, tied to a non-draft Indent or a qualifying inter-company Sale Order.</td></tr>
+        <tr><td><b>Act Dis Qty</b></td><td><code>stock.move</code> + <code>stock.move.line</code> (<code>_dispatch_rows(actual=True)</code>)</td><td>Same move set as Pln Dis Qty, but only those whose picking state = done, picking <code>date_done</code> = Delivery Date, summed from <code>stock.move.line.quantity_product_uom</code> (same field CP-CS Qty uses) rather than the move's <code>product_qty</code>.</td></tr>
+      </tbody>
+    </table>
+    <p><b>Only Manufactured Products</b> (<code>only_manufactured</code>) appends <code>_MANUFACTURE_ROUTE_DOMAIN = [("product_id.route_ids.name", "ilike", "Manufacture")]</code> to every source's domain. <b>Status</b> (row colour, no column) turns a row yellow when <code>production_qty &lt; demand_qty</code> — independent of either dispatch figure.</p>
+    <div class="callout">
+      <b>Why retail sales are excluded from dispatch</b>
+      <code>_dispatch_rows</code> only counts outbound moves tied to a non-draft Indent, or to a Sale Order that is the inter-company mirror of another branch's Purchase Order whose receipt lands outside this pair's own Production (the same narrow exception <code>mfg_production_transfer_dispatch.py</code> relies on for its "Dispatched Qty"). Folding in every sale-linked move with no gate roughly tripled Dispatch Qty against a known reference figure; dropping sale-linked moves entirely undercounted genuine inter-unit transfers (e.g. MACARONS SHELL moving out on a mirrored Sale Order).
+    </div>
+  </section>
+
+  <section id="dispatch">
+    <h2>5. Planned vs Actual Dispatch, in detail</h2>
+    <p><code>_dispatch_rows(values, actual=False)</code> builds both variants from one shared domain and date/state gate (lines 425&ndash;497 roughly):</p>
+    <table>
+      <thead><tr><th></th><th>State filter</th><th>Date field</th><th>Quantity field</th></tr></thead>
+      <tbody>
+        <tr><td><b>Planned</b> (<code>actual=False</code>, default)</td><td><code>state != cancel</code></td><td><code>picking_id.scheduled_date</code></td><td><code>stock.move.product_qty</code> — the move's demand/plan</td></tr>
+        <tr><td><b>Actual</b> (<code>actual=True</code>)</td><td><code>state == done</code></td><td><code>picking_id.date_done</code></td><td><code>stock.move.line.quantity_product_uom</code>, summed per move via an <code>actual_qty_by_move</code> lookup — what was really recorded at validation</td></tr>
+      </tbody>
+    </table>
+    <p>The quantity-field split is the key correctness fix here: <code>stock.move.product_qty</code> never updates off a short-pick or a quantity correction made at validation, so reusing it for the Actual variant would make Actual mechanically identical to Planned even when reality diverged. <code>actual_qty_by_move</code> is only computed when <code>actual=True</code> and there are moves to look up — a second <code>search_read</code> over <code>stock.move.line</code> grouped and summed by <code>move_id</code>, not an N+1 query per move.</p>
+  </section>
+
+  <section id="pipeline">
+    <h2>6. Row-building pipeline</h2>
+    <pre><code>_build_all(filters)
+  -> rows                       # per Section+Product aggregate (_aggregate_rows)
+  -> indent_lines                # _indent_rows(values)
+  -> sale_order_lines            # _sale_rows(values)
+  -> production_lines            # _production_rows(values)
+  -> transfer_lines               # _transfer_rows(values)        -> CP-CS Qty
+  -> planned_dispatch_lines      # _dispatch_rows(values)          -> Pln Dis Qty
+  -> actual_dispatch_lines       # _dispatch_rows(values, actual=True) -> Act Dis Qty</code></pre>
+    <p>Each <code>*_rows</code> method returns a flat list of raw records (<code>{id, product_id, qty, reference, ...}</code>); <code>_aggregate_rows</code> buckets and sums them per Section+Product into the flat table rows, while <code>_group_rows</code> (used by <code>get_grouped_rows</code>) re-slices the same six line lists into the Section &rarr; Product &rarr; Source tree the UI renders, via <code>_source_rows</code> per source.</p>
+  </section>
+
+  <section id="ui">
+    <h2>7. UI contract: columns, grouping, drilldown</h2>
+    <table>
+      <thead><tr><th>Aspect</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td><code>columns_version</code></td><td><code>6</code>. Bumped only on structural column changes (added/removed/retyped columns, not label text) — the recent label renames (§8) did not need a bump.</td></tr>
+        <tr><td><code>group_mode</code> / <code>group_by_levels</code></td><td><code>three_level</code> / <code>["production_section", "product", "source"]</code>. Sources, in display order: Indent, Sales Order, Manufacturing, <b>CP-CS Qty</b>, Planned Dispatch, Actual Dispatch (the tuple at <code>_group_rows</code> line ~802).</td></tr>
+        <tr><td><code>row_highlight</code></td><td><code>{"column": "status", "classes": {"under": "table-warning"}}</code> — yellow when <code>production_qty &lt; demand_qty</code>.</td></tr>
+        <tr><td>Drilldown</td><td>Only the <code>transfer_qty</code> column declares <code>"drilldown": "transfer"</code>. <code>get_drilldown_action("transfer", params)</code> opens <code>stock.stock_move_line_action</code> filtered to done CP&rarr;CS moves for that product/date. Every other source is inspected by expanding its group row instead (no equivalent action exists or is needed).</td></tr>
+        <tr><td><code>export_variants</code></td><td><code>product_wise</code> &rarr; "Download Product Wise Qty to Produce": the same <code>_build_rows</code> rows, minus the <code>reference</code> column (<code>product_wise_columns</code>).</td></tr>
+        <tr><td><code>default_filters</code></td><td><code>date_from</code> = tomorrow, <code>mfg_offset_days</code> = -1, <code>only_manufactured</code> = True.</td></tr>
+        <tr><td><code>persist_filter_keys</code></td><td><code>warehouse_pair_id</code>, <code>production_section_ids</code>, <code>only_manufactured</code> — <b>not</b> <code>date_from</code>, which always resets to tomorrow.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="changes">
+    <h2>8. Recent changes</h2>
+    <table>
+      <thead><tr><th>Change</th><th>Detail</th></tr></thead>
+      <tbody>
+        <tr><td><b>Act Dis Qty quantity source</b></td><td><code>_dispatch_rows(actual=True)</code> now sums <code>stock.move.line.quantity_product_uom</code> per move (<code>actual_qty_by_move</code>) instead of reusing <code>stock.move.product_qty</code>. Planned Dispatch Qty (<code>actual=False</code>) is unchanged and still uses <code>product_qty</code>, since it is describing a plan, not a completed transaction. Scoped strictly to the <code>qty</code> computation inside <code>_dispatch_rows</code>'s <code>actual=True</code> branch — Demand Qty, To Produce, Produced, the move domain/date-field selection, and the Planned branch are all untouched.</td></tr>
+        <tr><td><b>"Transfer"/"Transfer Qty" renamed to "CP-CS Qty"</b></td><td>The column itself (<code>transfer_qty</code>) was already labelled <b>CP-CS Qty</b>; the group-row key in <code>_group_rows</code>, the <code>_aggregates</code> total, the <code>_summary_stats</code> total, the <code>get_drilldown_action</code> popup title, and the two matching mentions in the <code>sidebar_note</code>/docstrings now all say <b>CP-CS Qty</b> too, for consistency with the column header.</td></tr>
+      </tbody>
+    </table>
+    <p>Both changes are currently uncommitted on <code>dev</code>.</p>
+  </section>
+
+  <section id="verify">
+    <h2>9. How to verify a change here</h2>
+    <ol>
+      <li><b>Syntax:</b> <code>python3 -c "import ast; ast.parse(open('harleys_reports/models/reports/production_plan_report.py').read())"</code>.</li>
+      <li><b>Label consistency:</b> <code>grep -n "Transfer" harleys_reports/models/reports/production_plan_report.py</code> — the only remaining hits should be the unrelated <code>MfgProductionTransferDispatchReport</code> class name/import and generic prose listing "Indent/Sales Order/Manufacturing/Transfer/Dispatch" as a category name, not a displayed label.</li>
+      <li><b>Live check against real data</b> (no module upgrade needed — pure Python, no view/model changes): open the report for a Store/Production pair and a past Delivery Date with known activity, and cross-check the numbers exactly as described in the <a href="user-guide.html#test">User Guide's testing section</a> — in particular, find one validated outbound picking whose delivered quantity differs from its demand, and confirm Act Dis Qty now shows the delivered quantity rather than mirroring Pln Dis Qty.</li>
+      <li><b>Regression check:</b> for a product/date with no short-picks or quantity corrections, Act Dis Qty and Pln Dis Qty should still land on the same number (they diverge only in which pickings qualify — Done vs any non-cancelled — and in their date field, not mechanically).</li>
+    </ol>
+  </section>
+
+  <section id="files">
+    <h2>10. File reference</h2>
+    <table>
+      <thead><tr><th>Function</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td><code>metadata()</code></td><td>Filters, columns, grouping/drilldown/export contract, the <code>sidebar_note</code> formula text.</td></tr>
+        <tr><td><code>_normalize_filters()</code>, <code>_pick_pair()</code></td><td>Filter validation and Store/Production resolution.</td></tr>
+        <tr><td><code>_indent_rows()</code>, <code>_sale_rows()</code>, <code>_production_rows()</code>, <code>_transfer_rows()</code>, <code>_dispatch_rows()</code></td><td>The six raw-line sources (Dispatch returns two variants via <code>actual</code>).</td></tr>
+        <tr><td><code>_aggregate_rows()</code>, <code>_build_rows()</code>, <code>_build_all()</code></td><td>Flat per-Section+Product rows for the table and for export.</td></tr>
+        <tr><td><code>_group_rows()</code>, <code>_source_rows()</code>, <code>get_grouped_rows()</code></td><td>The Section &rarr; Product &rarr; Source tree for the grouped view.</td></tr>
+        <tr><td><code>get_drilldown_action()</code></td><td>The CP-CS Qty cell's popup action.</td></tr>
+        <tr><td><code>_summary_stats()</code></td><td>The top-of-screen summary tiles.</td></tr>
+        <tr><td><code>export_variant()</code> (inherited) / <code>product_wise_columns</code></td><td>The "Download Product Wise Qty to Produce" export shape.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="limitations">
+    <h2>11. Known limitations / open items</h2>
+    <ul>
+      <li><b>Not live outstanding/net-pending demand.</b> By design — this mirrors the planning team's own Excel methodology of gross demand vs gross planned production, not a net-pending calculation.</li>
+      <li><b>No BoM component explosion.</b> Deliberately out of scope; recoverable from git history around <code>TKT-1260</code>/<code>TKT-1311</code> if ever needed.</li>
+      <li><b>Changes are uncommitted.</b> Per standing project policy, nothing here is committed or pushed without explicit sign-off — treat this document as describing the current working tree on <code>dev</code>, not necessarily what is live.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Internal implementation reference — Harleys Odoo 19 Enterprise. Looking for a non-technical walkthrough instead? See the <a href="user-guide.html">User Guide</a>.
+  </footer>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>

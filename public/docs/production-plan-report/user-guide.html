@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Production Plan Report — Guide for Planners &amp; Managers</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">User Guide — Harleys Odoo 19 Enterprise</p>
+    <h1>Production Plan Report</h1>
+    <p class="dek">For one Central Store and its paired Central Production, on one chosen Delivery Date: how much was demanded (Indent + Sale Order), how much was scheduled to be made, how much was actually made, how much stock already came in from Production, and how much went out the door — planned and actual. This guide explains every column, where its number comes from, and how to check the report against the real records behind it.</p>
+    <div class="meta">
+      <span><b>Audience</b> Planning team, Central Store/Central Production managers, dispatch supervisors</span>
+      <span><b>Reading time</b> ~12 minutes</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#what">What this report answers</a></li>
+      <li><a href="#where">Where to find it</a></li>
+      <li><a href="#filters">Setting the filters</a></li>
+      <li><a href="#columns">Reading the columns</a></li>
+      <li><a href="#rows">Rows, grouping and colour</a></li>
+      <li><a href="#drilldown">Seeing the real records behind a number</a></li>
+      <li><a href="#export">Exporting</a></li>
+      <li><a href="#test">Testing the report yourself</a></li>
+      <li><a href="#changes">What changed recently</a></li>
+      <li><a href="#faq">Common questions</a></li>
+    </ol>
+  </nav>
+
+  <section id="what">
+    <h2>1. What this report answers</h2>
+    <p>This is the Odoo version of the planning team's own Excel process (<code>Mfg_Dispatch_Output.xlsx</code>). For a Central Store and its paired Central Production (for example <b>HYD-CS &amp; HYD-CP</b>) and one Delivery Date, it answers, per Production Section and Product:</p>
+    <ul>
+      <li>How much was <b>demanded</b> for that date — Indents plus Sale Orders.</li>
+      <li>How much Production was <b>scheduled</b> to make, and how much it actually <b>produced</b>.</li>
+      <li>How much stock has already <b>come in</b> from Production into the Store.</li>
+      <li>How much was <b>due to leave</b> the Store that day, and how much <b>actually left</b>.</li>
+    </ul>
+    <div class="callout">
+      <b>Demand sits with the Store, production sits with the Production unit</b>
+      Nothing in Odoo links an Indent or a Sale Order to the Central Production that will make the goods — both only ever record the Central Store as their warehouse. The report bridges the two through the warehouse code (<code>HYD-CS</code> paired with <code>HYD-CP</code>), the same pairing the <b>MFG Production vs Transferred vs Dispatched</b> report already uses.
+    </div>
+  </section>
+
+  <section id="where">
+    <h2>2. Where to find it</h2>
+    <p><b>Harleys Reports</b> app &rarr; <b>Inventory Reports</b> &rarr; <b>Production Plan Report</b>.</p>
+    <p>The screen has a filter bar across the top, a grouped table below it (Production Section &rarr; Product &rarr; Source), and a small sidebar note (the circled <b>i</b> / note icon) that carries the exact formula behind every column — the same information this guide explains in plain language.</p>
+  </section>
+
+  <section id="filters">
+    <h2>3. Setting the filters</h2>
+    <table>
+      <thead><tr><th>Filter</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><b>Central Store &amp; Central Production</b></td><td>Required. Pick the Store/Production pair to report on, for example <code>HYD-CS &amp; HYD-CP</code>. Only pairs you have access to are offered.</td></tr>
+        <tr><td><b>Delivery Date</b></td><td>Required. The one date every column is measured against — the Indent's Receiving Date, the Sale Order's Commitment Date, the inbound transfer's move date and the outbound dispatch's own date (see §4). Defaults to tomorrow.</td></tr>
+        <tr><td><b>MFG Offset (days)</b></td><td>How many days before the Delivery Date Production is expected to have made the goods — the planning team's rule that Production works a day ahead of the demand it covers. Default <b>-1</b>: a Manufacturing Order scheduled for the day <i>before</i> Delivery Date counts toward it. Set to 0 if your Production schedules on the same day.</td></tr>
+        <tr><td><b>Only Manufactured Products</b></td><td>On by default. Keeps the report to products actually made in-house (their product has a Manufacture route). Switch it off to also see raw Indent/Sale Order/Transfer activity for bought-in items such as packaging — those will never have a Manufacturing Order, so To Produce and Produced stay at 0 for them.</td></tr>
+        <tr><td><b>Search</b></td><td>Filters by product name or internal reference.</td></tr>
+        <tr><td><b>Production Section</b></td><td>Narrow the report to one or more sections (Cakes, Breads, …). "No Section" groups products that have none set, by their product category instead.</td></tr>
+      </tbody>
+    </table>
+    <p>The Store/Production pair, the Production Section selection and the Only Manufactured switch are remembered the next time you open the report. The Delivery Date is not — it always starts on tomorrow.</p>
+  </section>
+
+  <section id="columns">
+    <h2>4. Reading the columns</h2>
+    <table>
+      <thead><tr><th>Column</th><th>What it means</th><th>Where the number comes from</th></tr></thead>
+      <tbody>
+        <tr><td><b>Indent Qty</b></td><td>Quantity requested by Indents from this Store, to be received on the Delivery Date.</td><td>Approved/locked or Closed Indent Request lines (not Draft/Sent) with Delivery From = this Store and Receiving Date = Delivery Date.</td></tr>
+        <tr><td><b>SO Qty</b></td><td>Quantity on confirmed Sale Orders for this Store, committed for the Delivery Date.</td><td>Confirmed/Done Sale Order lines (not Quotation/Cancelled) with Warehouse = this Store and Commitment Date = Delivery Date.</td></tr>
+        <tr><td><b>Demand Qty</b></td><td>The total of the two above — what this Store needs to have for the Delivery Date.</td><td>Indent Qty + SO Qty.</td></tr>
+        <tr><td><b>To Produce</b></td><td>How much Production has scheduled to make, to cover that demand.</td><td>Manufacturing Orders at the paired Production unit (not Draft/Cancelled), scheduled on Delivery Date + MFG Offset.</td></tr>
+        <tr><td><b>Produced</b></td><td>How much those same Manufacturing Orders have actually produced so far.</td><td>The Quantity Produced on those same Manufacturing Orders.</td></tr>
+        <tr><td><b>CP-CS Qty</b></td><td>How much has already physically moved from the Production unit into this Store, on the Delivery Date itself.</td><td>Completed stock move lines from Production into the Store, by the move's own date, summed by the real validated quantity.</td></tr>
+        <tr><td><b>Pln Dis Qty</b></td><td>How much is <i>due</i> to leave the Store on the Delivery Date — whether or not it has gone yet.</td><td>Non-cancelled outbound stock moves tied to an Indent or a qualifying inter-company Sale Order (see the callout below), by their picking's scheduled date, counted at the <i>demanded</i> quantity.</td></tr>
+        <tr><td><b>Act Dis Qty</b></td><td>How much has <i>actually</i> left the Store, and in the quantity it actually left in.</td><td>The same moves as Pln Dis Qty, but only the ones whose picking is fully done, by the picking's own completion date, counted at the <i>really recorded</i> quantity (not the demand) — the same real-quantity field CP-CS Qty already uses.</td></tr>
+        <tr><td><b>Document Nos.</b> <i>(hidden by default)</i></td><td>The Indent/Sale Order/dispatch reference numbers behind the row, for a quick lookup.</td><td>Show it from the column picker (⚙) if you need it.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <b>Why Pln Dis Qty and Act Dis Qty can disagree</b>
+      They cover exactly the same set of outbound movements, but on two different clocks and with two different quantities. A picking scheduled for today but validated a day late lands its <i>planned</i> quantity on today and its <i>actual</i> quantity on tomorrow. And if a picking was short-picked or corrected at validation, the <i>actual</i> quantity can be less (or more) than what was originally demanded — that is the whole point of having both columns.
+    </div>
+    <div class="callout">
+      <b>What counts as a "dispatch"</b>
+      Only stock going out to an Indent, or to a Sale Order that is really the inter-company mirror of another branch's Purchase Order (a genuine inter-unit move wearing a Sale Order). A plain retail customer sale is never counted here — it isn't an inter-unit dispatch, and including it would roughly triple the figure against what the planning team actually tracks.
+    </div>
+  </section>
+
+  <section id="rows">
+    <h2>5. Rows, grouping and colour</h2>
+    <p>Each row is one Product within one Production Section. Expand a Section to see its Products, and expand a Product to see its six Sources — <b>Indent</b>, <b>Sales Order</b>, <b>Manufacturing</b>, <b>CP-CS Qty</b>, <b>Planned Dispatch</b> and <b>Actual Dispatch</b> — each showing only when that product has records of that kind for the date. Expanding a Source shows the real underlying records (the Indent lines, the Manufacturing Orders, the stock move lines, …), not just a total.</p>
+    <p>A row turns <b>yellow</b> when <b>To Produce</b> is below <b>Demand Qty</b> — Production has not scheduled enough to cover what is demanded for that date. This check only compares To Produce against Demand Qty; it says nothing about whether the goods have actually left the Store (that is what Pln Dis Qty / Act Dis Qty are for).</p>
+  </section>
+
+  <section id="drilldown">
+    <h2>6. Seeing the real records behind a number</h2>
+    <p>Click the number in the <b>CP-CS Qty</b> column: it opens the actual stock move lines for that product, that Store/Production pair and that date, in a popup list — the same "click a number, see the records" behaviour as the MFG Production vs Transferred vs Dispatched report.</p>
+    <p>For every other column, expand the row instead: Indent Qty and SO Qty show their lines under the <b>Indent</b> / <b>Sales Order</b> groups, To Produce and Produced show their Manufacturing Orders under <b>Manufacturing</b>, and Pln Dis Qty / Act Dis Qty show their stock move lines under <b>Planned Dispatch</b> / <b>Actual Dispatch</b>.</p>
+  </section>
+
+  <section id="export">
+    <h2>7. Exporting</h2>
+    <p>Export as CSV or XLSX from the Actions menu. A second option, <b>Download Product Wise Qty to Produce</b>, gives the same rows without the Document Nos. column — the plain product list the planning team's Excel process expects.</p>
+  </section>
+
+  <section id="test">
+    <h2>8. Testing the report yourself</h2>
+    <p>A worked way to check the report is telling the truth, using a product you know had activity:</p>
+    <ol>
+      <li>Pick a Store/Production pair and a past Delivery Date you know had Indents, production and dispatches for a product — a recent, already-completed date is easiest to check.</li>
+      <li>Expand that product's row. Compare <b>Indent Qty</b> and <b>SO Qty</b> against the Indent Requests / Sale Orders you remember for that date — expand <b>Indent</b> / <b>Sales Order</b> to see the exact lines counted.</li>
+      <li>Expand <b>Manufacturing</b>: check the Manufacturing Orders listed are the ones scheduled at the paired Production unit for Delivery Date + MFG Offset, and that <b>To Produce</b> / <b>Produced</b> match their Quantity To Produce / Quantity Produced.</li>
+      <li>Click the <b>CP-CS Qty</b> number: the popup lists the completed stock move lines that moved this product from Production into the Store that day. Add up their quantities by hand — it should match the column.</li>
+      <li>Expand <b>Planned Dispatch</b>: these are the outbound moves due to leave the Store that day, at their <i>demanded</i> quantity, regardless of whether they have actually gone.</li>
+      <li>Expand <b>Actual Dispatch</b>: these are the same moves, but only the ones whose picking reached Done — check their own completion date is really the Delivery Date, and that the quantity shown is the <i>really delivered</i> quantity. If you can find a picking that was short-picked (delivered less than demanded) or corrected after validation, its line here should show the real delivered amount, not the original demand — that is the detail to watch for, since an older version of this report would have shown the demand amount in both columns.</li>
+      <li>If every number you spot-check this way matches its underlying records, the report is reading the data correctly for that date.</li>
+    </ol>
+  </section>
+
+  <section id="changes">
+    <h2>9. What changed recently</h2>
+    <table>
+      <thead><tr><th>Change</th><th>What you will notice</th></tr></thead>
+      <tbody>
+        <tr><td><b>Act Dis Qty now shows the real delivered quantity</b></td><td>Previously Act Dis Qty always matched the originally demanded quantity (the same number as Pln Dis Qty), even for a picking that was short-picked or corrected at validation. It now shows what was really recorded when the picking was completed, so it can legitimately differ from Pln Dis Qty by more than just timing.</td></tr>
+        <tr><td><b>"Transfer Qty" renamed to "CP-CS Qty" everywhere</b></td><td>The column was already labelled CP-CS Qty; the group header, the totals row, the export totals and the drill-down popup title previously still said "Transfer"/"Transfer Qty" in places. All of them now consistently say CP-CS Qty.</td></tr>
+      </tbody>
+    </table>
+    <p>Nothing else changed: Demand Qty, To Produce, Produced and Pln Dis Qty are computed exactly as before.</p>
+  </section>
+
+  <section id="faq">
+    <h2>10. Common questions</h2>
+    <div class="callout warn">
+      <b>Why is CP-CS Qty different from Act Dis Qty?</b>
+      They are two different legs of the same journey. CP-CS Qty is what came <i>in</i> from Production to this Store. Act Dis Qty is what went <i>out</i> of this Store to an Indent or a qualifying Sale Order. A product can arrive without leaving the same day, or leave stock that arrived earlier.
+    </div>
+    <div class="callout warn">
+      <b>Why do Pln Dis Qty and Act Dis Qty show different numbers for the same product and date?</b>
+      Either the picking was validated on a different day than scheduled (so one of the two columns is really talking about a different day's worth of movement), or the quantity actually recorded at validation differed from what was demanded. See the callout in §4.
+    </div>
+    <div class="callout warn">
+      <b>Why is To Produce 0 for a product I know we sell?</b>
+      Either Only Manufactured Products is hiding it because the product has no Manufacture route (it's bought in, not made), or there is simply no Manufacturing Order scheduled for Delivery Date + MFG Offset. Try widening the date or checking the MFG Offset.</p>
+    </div>
+    <div class="callout warn">
+      <b>A product's row is missing entirely.</b>
+      It has none of the six sources for that date — no Indent, Sale Order, production or dispatch activity on this Store/Production pair for the selected date. Check the date and the pair first.
+    </div>
+    <div class="callout warn">
+      <b>Why doesn't a retail sale show up in Pln Dis Qty / Act Dis Qty?</b>
+      By design — see the callout in §4. Only Indent-linked and genuine inter-company (branch-to-branch) dispatches are counted.
+    </div>
+  </section>
+
+  <footer>
+    User guide — Harleys Odoo 19 Enterprise. For the technical implementation reference, see the <a href="developer-guide.html">Developer Guide</a>.
+  </footer>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>
