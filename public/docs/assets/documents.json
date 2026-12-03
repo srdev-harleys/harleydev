@@ -51,6 +51,14 @@
       "description": "How to update the existing NCR company to Haryana (branch name, HARLEYS-HR contact reference, warehouse and operation types) and create new Uttar Pradesh and Delhi companies, each with its own contact, warehouse and user access.",
       "updated": "2026-12-02",
       "userGuide": "ncr-state-companies/user-guide.html"
+    },
+    {
+      "title": "Custom & Bulk Orders — App, Website and Odoo",
+      "description": "How customers' custom and bulk orders are taken on the Harley's app or the website, checked with the kitchen, priced in Odoo, paid (a custom order in full, a bulk order at least half) and followed to pickup or delivery — with the testing points for a release.",
+      "updated": "2026-12-03",
+      "userGuide": "custom-bulk-orders/user-guide.html",
+      "developerGuide": "custom-bulk-orders/developer-guide.html",
+      "testingGuide": "custom-bulk-orders/testing-guide.html"
     }
   ]
 }

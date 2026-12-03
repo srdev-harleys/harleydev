@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Custom &amp; Bulk Orders — Guide for Employees &amp; Managers</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">User Guide — Harleys Odoo 19 Enterprise</p>
+    <h1>Custom &amp; Bulk Orders</h1>
+    <p class="dek">A customer wants a cake made to their own design, or 200 pastries for an office party. This guide covers how that order is taken on the Harley's app or the website, how the kitchen, the price and the payment are confirmed, and how the order is followed until the customer has it.</p>
+    <div class="meta">
+      <span><b>Audience</b> Outlet staff, chefs, Custom Orders Managers and the accounts team</span>
+      <span><b>Reading time</b> ~15 minutes</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#what">What this is, and who does what</a></li>
+      <li><a href="#journey">The journey of an order</a></li>
+      <li><a href="#take">Taking an order on the app</a></li>
+      <li><a href="#steps">Three steps before an order is confirmed</a></li>
+      <li><a href="#prices">Prices and discounts</a></li>
+      <li><a href="#payments">Payments</a></li>
+      <li><a href="#handover">Ready, pickup and delivery</a></li>
+      <li><a href="#kitchen">The kitchen's phone</a></li>
+      <li><a href="#website">Orders from the website</a></li>
+      <li><a href="#odoo">In Odoo: managers and the accounts team</a></li>
+      <li><a href="#setup">Setting it up</a></li>
+      <li><a href="#changes">What changed recently</a></li>
+      <li><a href="#faq">Common questions</a></li>
+    </ol>
+  </nav>
+
+  <section id="what">
+    <h2>1. What this is, and who does what</h2>
+    <p>Custom &amp; Bulk Orders keeps one record for each customer order: the items with their customisation and reference photos, the customer, the day they want it, the outlet that took the order (<b>From</b>), the outlet it is made for (<b>To</b>), and every payment. You meet it in three places: the <b>Orders</b> tab of the Harley's phone app, the <b>Harley's Custom Orders</b> app in Odoo, and the customers' ordering website.</p>
+    <div class="callout">
+      <b>A record only</b>
+      Nothing here changes stock, sales or accounting. After an order is approved, the sales order or indent is still made by hand. Its number can be written on the order in Odoo, in <b>Odoo Reference</b>.
+    </div>
+    <table>
+      <thead><tr><th>Who</th><th>Where</th><th>What they do</th></tr></thead>
+      <tbody>
+        <tr><td><b>Outlet staff</b></td><td>Harley's app, <b>Orders</b> tab</td><td>Take the order, check with the kitchen, confirm the price with the customer, take the payment, approve the order and hand it over.</td></tr>
+        <tr><td><b>Chef</b></td><td>Harley's app on the kitchen's phone, <b>Kitchen</b> tab</td><td>Sees what to make (never the price or the customer's contact), says it can be made, marks it ready.</td></tr>
+        <tr><td><b>Custom Orders Manager</b></td><td>Odoo</td><td>Sets prices and discounts, asks for changes or rejects, can approve and mark ready, cancels, and keeps the catalogue.</td></tr>
+        <tr><td><b>Accounts team</b></td><td>Odoo, <b>Orders &gt; Payments</b></td><td>Verifies each payment against the bank or the cash deposit, and checks and reimburses outlet expenses.</td></tr>
+        <tr><td><b>Customer</b></td><td>Ordering website</td><td>Orders online, follows the order on their own page, pays by UPI or bank transfer and sends the proof.</td></tr>
+      </tbody>
+    </table>
+    <p>There are two kinds of order, chosen when the order is started:</p>
+    <table>
+      <thead><tr><th>Kind</th><th>For</th><th>Payment rule</th></tr></thead>
+      <tbody>
+        <tr><td><b>Custom order</b></td><td>Something made to the customer's design, such as a celebration cake</td><td>Paid <b>in full</b> before the order is confirmed</td></tr>
+        <tr><td><b>Bulk order</b></td><td>Finished goods in quantity, such as pastries, macarons, assortments or beverages</td><td><b>At least half</b> before the order is confirmed, the rest before pickup</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="journey">
+    <h2>2. The journey of an order</h2>
+    <table>
+      <thead><tr><th>Status</th><th>What it means</th><th>Who moves it on</th></tr></thead>
+      <tbody>
+        <tr><td><b>Draft</b></td><td>Being entered on the app. It is saved in Odoo from the first item.</td><td>Outlet staff: <b>Confirm order</b> or <b>Place order</b></td></tr>
+        <tr><td><b>Awaiting approval</b></td><td>Placed, not yet confirmed. Website orders arrive in this status.</td><td>Outlet staff: <b>Approve</b> (a manager can also approve in Odoo)</td></tr>
+        <tr><td><b>Approved</b></td><td>The kitchen can make it, the price is agreed and the minimum payment is in. The kitchen makes it.</td><td>Chef: <b>Ready</b> (a manager can also mark it ready)</td></tr>
+        <tr><td><b>Ready at outlet</b></td><td>Made, and waiting at the To outlet.</td><td>Outlet staff</td></tr>
+        <tr><td><b>Picked up</b></td><td>A pickup order handed to the customer. Needs the full payment.</td><td>Finished</td></tr>
+        <tr><td><b>Out for delivery</b>, then <b>Delivered</b></td><td>A delivery order sent out from the To outlet, then received by the customer.</td><td>Outlet staff, then finished</td></tr>
+        <tr><td><b>Changes requested</b></td><td>A manager sent it back with a note. It is a draft again.</td><td>Outlet staff: <b>Edit</b>, then <b>Place order</b></td></tr>
+        <tr><td><b>Rejected</b> / <b>Cancelled</b></td><td>Not going ahead. The manager's note says why it was rejected.</td><td>A manager can bring it back to Draft</td></tr>
+      </tbody>
+    </table>
+    <p>On the app, the Orders tab has three lists: <b>Active</b> (draft, awaiting approval, approved), <b>Ready</b> (ready, out for delivery) and <b>Done</b> (picked up, delivered, cancelled, rejected). The newest order is on top. Pull the list down to refresh it, or swipe left and right to move between the lists.</p>
+    <figure class="shot">
+      <img src="screenshots/app-orders-list.png" alt="Screenshot: the Orders tab on the app with the Active, Ready and Done lists">
+      <div class="placeholder">Screenshot: the Orders tab, with Active / Ready / Done, an order card and the New order button</div>
+      <figcaption><b>app-orders-list.png</b> — the Orders tab. A <b>Website</b> chip marks an order the customer placed online.</figcaption>
+    </figure>
+    <p>Older orders may show <b>In production</b>. Making is no longer a separate step: an approved order goes straight to Ready.</p>
+  </section>
+
+  <section id="take">
+    <h2>3. Taking an order on the app</h2>
+    <p>Open the <b>Orders</b> tab and tap <b>New order</b>. The order is entered in four steps: <b>Items</b>, <b>Customer</b>, <b>Pickup</b> or <b>Delivery</b>, and <b>Review</b>.</p>
+    <div class="callout">
+      <b>Saved as you go</b>
+      From the first item the order is saved in Odoo as a draft. It gets its order number (for example CO/2026/00054, shown at the top of the screen). Once it also has a day, the kitchen can already see it. There is no Save draft button: the order is saved after each item, at each step and when you leave. Without signal it is kept on the phone and sent when you are back online.
+    </div>
+
+    <h3><span class="step-num">1</span>Items</h3>
+    <p>Choose <b>Custom order</b> or <b>Bulk order</b> at the top: it decides which products are listed. Search by name or SKU, then tap a product. Set the quantity and the size, answer its questions (for a cake: weight, shape, tiers, flavour, theme and colours, message on the cake, topper, allergies), add notes for the kitchen and up to 5 reference photos, then tap <b>Add to order</b>.</p>
+    <p>For anything that is not in the list, tap <b>Custom design</b>: describe it, pick the closest type and add photos. <b>View cart</b> shows what has been added, to change a quantity or remove an item.</p>
+    <figure class="shot">
+      <img src="screenshots/app-new-order-items.png" alt="Screenshot: step 1 of a new order, with Custom order and Bulk order, the search box and the product cards">
+      <div class="placeholder">Screenshot: New order, step 1 (Items) with the Custom order / Bulk order switch and the product cards</div>
+      <figcaption><b>app-new-order-items.png</b></figcaption>
+    </figure>
+
+    <h3><span class="step-num">2</span>Customer</h3>
+    <p>Start with the mobile number. For a returning customer the name, email and address fill in from their last order. The email is optional, but order updates and the agreed price are sent to it. Ask the customer for their consent to use their name and mobile number, then tick the box: the order cannot go on without it.</p>
+
+    <h3><span class="step-num">3</span>Pickup or delivery</h3>
+    <p>Choose <b>Pickup at outlet</b> or <b>Deliver</b>, then the day. A closed day (set by a manager in the Calendar) cannot be picked. If the day is sooner than the items usually need, a hint says so and the order can still be taken. The time is optional: tap a time slot or enter an exact time.</p>
+    <ul>
+      <li><b>Pickup:</b> the pickup outlet is shown. Entering the customer's pincode suggests the outlet nearest to them, and <b>Change</b> picks another.</li>
+      <li><b>Delivery:</b> enter the address (required), a landmark, the Google Maps link the customer shared, and the pincode.</li>
+    </ul>
+    <p>The occasion (Birthday, Anniversary and so on) is optional.</p>
+
+    <h3><span class="step-num">4</span>Review</h3>
+    <p>Check the items, the customer and the day. <b>Change</b> on a card goes back to that step. Add notes for the whole order if needed. Then complete the three steps described in the next section and tap <b>Confirm order</b>. The order is placed and approved in one go, and goes to the kitchen in your name.</p>
+    <figure class="shot">
+      <img src="screenshots/app-review-steps.png" alt="Screenshot: the Review step with the three numbered steps and the Confirm order button">
+      <div class="placeholder">Screenshot: the Review step with step 1 (kitchen), step 2 (price), step 3 (payment) and Confirm order</div>
+      <figcaption><b>app-review-steps.png</b> — the Review. The line above the button names the step still to do.</figcaption>
+    </figure>
+    <p>If you leave before confirming, the order stays under <b>Active</b> as a draft. Open it later: <b>Edit</b> continues it, and <b>Place order</b> sends it as Awaiting approval. The three steps are then done on the order's own page, followed by <b>Approve</b>.</p>
+    <div class="callout warn">
+      <b>Money taken on the Review</b>
+      A payment recorded on the Review is saved together with the order when you tap Confirm order. If you have taken money, finish with Confirm order instead of leaving the screen.
+    </div>
+  </section>
+
+  <section id="steps">
+    <h2>4. Three steps before an order is confirmed</h2>
+    <p>Every order needs the same three things, in this order. They appear on the Review of a new order and on the page of any order that is Awaiting approval, including website orders.</p>
+
+    <h3><span class="step-num">1</span>Check with the kitchen</h3>
+    <p>Tap <b>Call kitchen</b> and ask whether it can be made by the day and time. When the kitchen agrees, tap <b>Kitchen said yes</b> and confirm with <b>Yes, it can</b>. It is saved in your name. If the chef has already tapped <b>We can make it</b> on the kitchen's phone, this step is shown as done with the chef's name.</p>
+
+    <h3><span class="step-num">2</span>Confirm the price with the customer</h3>
+    <p>The card lists each item with how its price is worked out, the discount and the total. Tell the customer the total. When they agree, tap <b>Customer agreed · confirm ₹…</b>. On an order's own page, tap <b>Confirm price</b> first: the same card opens. Once the order is placed, the customer is emailed the price and their order page shows how to pay.</p>
+    <ul>
+      <li>The button reads <b>Check with the kitchen first (step 1)</b> until step 1 is done.</li>
+      <li>The button reads <b>An item has no price yet</b> when an item shows <b>Price on call</b>. Ask a Custom Orders Manager to set its price in Odoo, then tap the refresh icon (⟳).</li>
+    </ul>
+
+    <h3><span class="step-num">3</span>Take a payment</h3>
+    <p>Tap <b>Take payment</b> and record the money: the full amount for a custom order, at least half for a bulk order. The details are in <a href="#payments">Payments</a>.</p>
+
+    <p>When all three are done, <b>Confirm order</b> (on the Review) or <b>Approve</b> (on the order's page) becomes available.</p>
+    <div class="callout warn">
+      <b>The steps cannot be skipped</b>
+      No price can be confirmed before the kitchen has said yes, no payment can be taken before the price is confirmed, and the order cannot be approved before the minimum payment is in. The app refuses it, and so does Odoo behind the app.
+    </div>
+  </section>
+
+  <section id="prices">
+    <h2>5. Prices and discounts</h2>
+    <p>Odoo works out a <b>suggested price</b> for every item from the catalogue: by the piece (for example <code>200 × ₹60</code>) or by weight (for example <code>2 × 1.5 kg = 3 kg × ₹2,300</code>). The working is shown under each item.</p>
+    <p><b>Prices and discounts are changed only in Odoo</b>, by a Custom Orders Manager. A manager can set an item's own price, or give a discount on the whole order. Nothing can be typed on the app or the website.</p>
+    <table>
+      <thead><tr><th>On the app</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><b>Suggested price</b></td><td>The total as Odoo works it out from the catalogue. Nobody has changed it.</td></tr>
+        <tr><td><b>Order price</b></td><td>The total after a manager set an item's price or a discount in Odoo.</td></tr>
+        <tr><td><b>Discount</b></td><td>What a manager took off the whole order. The row is always shown, even at ₹0.</td></tr>
+        <tr><td><b>Price set in Odoo</b></td><td>Shown under an item whose price a manager typed, in place of the working.</td></tr>
+        <tr><td><b>Price on call</b></td><td>The item has no price yet. A manager must set it before the price can be confirmed.</td></tr>
+        <tr><td><b>⟳</b> (refresh icon)</td><td>Loads the latest prices and discount from Odoo. Pulling the screen down does the same.</td></tr>
+      </tbody>
+    </table>
+    <h3>When a price changes</h3>
+    <ol>
+      <li>Ask a Custom Orders Manager for the change (a different price for an item, or a discount).</li>
+      <li>After they have saved it in Odoo, tap <b>⟳</b> beside the confirm button. The screen shows <b>Refreshing prices...</b> and then the new total.</li>
+      <li>Tell the customer the new total and confirm it again. If the price had already been confirmed, the button reads <b>Confirm a new price</b>.</li>
+    </ol>
+    <div class="callout warn">
+      <b>Locked after a payment</b>
+      Once a payment has been taken, the price is locked on the app. Only a Custom Orders Manager can change it, in Odoo.
+    </div>
+  </section>
+
+  <section id="payments">
+    <h2>6. Payments</h2>
+    <table>
+      <thead><tr><th>Kind of order</th><th>Before it is confirmed</th><th>Before pickup</th></tr></thead>
+      <tbody>
+        <tr><td><b>Custom order</b></td><td>The full amount</td><td>Nothing more, unless the price was changed later</td></tr>
+        <tr><td><b>Bulk order</b></td><td>At least half of the order price</td><td>The rest: a pickup is not possible with money due</td></tr>
+      </tbody>
+    </table>
+
+    <h3><span class="step-num">1</span>Take the payment</h3>
+    <p>Tap <b>Take payment</b>. The amount due now is filled in. For a custom order the sheet says <b>Collect the full amount of ₹…</b> and there is nothing else to choose. For a bulk order choose <b>Advance</b> or <b>Balance</b>: a first payment below half is refused.</p>
+
+    <h3><span class="step-num">2</span>Say how it was paid</h3>
+    <p>Pick <b>UPI</b>, <b>Cash</b>, <b>Card</b>, <b>Bank</b> or <b>Other</b>. Enter the reference (the UTR for UPI or bank, the card slip number, or a receipt number) and add a photo of the payment screenshot or slip.</p>
+
+    <h3><span class="step-num">3</span>Confirm you have the money</h3>
+    <p>Tick <b>I have received ₹…</b> only when the money has really reached us: cash in hand, or the UPI or bank credit seen. Then tap <b>Save payment</b>. It is saved in your name.</p>
+    <figure class="shot">
+      <img src="screenshots/app-take-payment.png" alt="Screenshot: the Take payment sheet with the amount, the payment modes, the reference and the I have received tick box">
+      <div class="placeholder">Screenshot: the Take payment sheet (amount, UPI / Cash / Card / Bank / Other, reference, photo, I have received)</div>
+      <figcaption><b>app-take-payment.png</b></figcaption>
+    </figure>
+    <p>If the amount is more than what is due, the app shows <b>More than is due</b> with the figures. Tap <b>Change it</b> to correct the amount, or <b>Save anyway</b> after checking with the customer.</p>
+
+    <h3>Showing the customer where to pay</h3>
+    <p>Tap <b>Details</b> on the Payment card. The sheet shows the QR code to scan (<b>Scan to pay ₹…</b>), the UPI ID, the account number, IFSC, bank and GSTIN, with <b>Copy all</b> and <b>Share</b>. Below it are the items, the discount, the order price, what is paid and what is due, and each payment.</p>
+    <figure class="shot">
+      <img src="screenshots/app-payment-details.png" alt="Screenshot: the Payment details sheet with the QR code, the account details and the price breakdown">
+      <div class="placeholder">Screenshot: Payment details with the QR, UPI ID and account details, then items, Discount, Order price, Paid and Due</div>
+      <figcaption><b>app-payment-details.png</b> — the QR is shown whenever something is due.</figcaption>
+    </figure>
+
+    <h3>After the payment is saved</h3>
+    <ul>
+      <li>It shows as <b>Received</b>. The accounts team later verifies it against the bank statement or the cash deposit. The order goes ahead meanwhile.</li>
+      <li>If the money never arrived, the accounts team rejects the payment. The order then shows the money as due again.</li>
+      <li>A payment the customer sent from their order page shows as <b>To check</b>. Check that the credit has arrived, then tap <b>Confirm</b> beside it.</li>
+    </ul>
+
+    <h3>Expenses</h3>
+    <p>For money the outlet spent on the order, such as a cab or auto for a delivery, tap <b>Add an expense (cab, auto…)</b>. Enter the amount and what it was for, and add a photo of the bill. The corporate checks and reimburses it. An expense is not counted as money received from the customer.</p>
+  </section>
+
+  <section id="handover">
+    <h2>7. Ready, pickup and delivery</h2>
+    <p>When the kitchen marks the order <b>Ready</b>, it moves to the <b>Ready</b> list. On Android phones the app also sends a notification when an order is approved, sent back for changes, rejected, ready or cancelled.</p>
+    <table>
+      <thead><tr><th>Order</th><th>What to tap</th><th>Good to know</th></tr></thead>
+      <tbody>
+        <tr><td><b>Pickup</b></td><td><b>Customer picked it up</b></td><td>While money is due the button reads <b>Take ₹… before pickup</b> and cannot be tapped. Take the balance first.</td></tr>
+        <tr><td><b>Delivery</b></td><td><b>Send out for delivery</b>, then <b>Delivered</b></td><td><b>Navigate</b> opens Google Maps at the customer's map link or address. A delivery is not blocked by money due, so check the Payment card before it leaves.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>Share:</b> the share icon at the top sends the order as a picture or a PDF, for example on WhatsApp.</li>
+      <li><b>Cancel:</b> <b>Cancel order</b> is available while the order is Awaiting approval. Once it is approved, ask a manager.</li>
+      <li><b>Changes requested or rejected:</b> the manager's note is shown at the top of the order.</li>
+    </ul>
+  </section>
+
+  <section id="kitchen">
+    <h2>8. The kitchen's phone</h2>
+    <p>A chef sets up the kitchen's phone with their own login. It then shows a <b>Kitchen</b> tab with the orders to be picked up at the outlets of the kitchen's GST company.</p>
+    <ul>
+      <li><b>To make</b> lists new and approved orders, newest first. <b>Done</b> lists what was made in the last 7 days. Search by order number, item or outlet.</li>
+      <li>An order appears as soon as the outlet has added its items and a date, even before it is placed, so the chef can answer early.</li>
+      <li>The order shows the day and time, the outlet, each item with its quantity, weight, customisation, notes and reference photos. It never shows the price, the payment or the customer's contact.</li>
+    </ul>
+    <table>
+      <thead><tr><th>Label on the list</th><th>Meaning</th><th>What the chef does</th></tr></thead>
+      <tbody>
+        <tr><td><b>New</b> (red)</td><td>The outlet is waiting for the kitchen's answer.</td><td>Open it and tap <b>We can make it</b></td></tr>
+        <tr><td><b>New</b> (blue)</td><td>The kitchen has said yes. The outlet still has to confirm the order.</td><td>Nothing yet</td></tr>
+        <tr><td><b>To make</b></td><td>Approved: make it.</td><td>Tap <b>Ready</b> when it is made</td></tr>
+        <tr><td><b>Ready</b> / <b>Handed over</b></td><td>Made, or already with the customer.</td><td>Nothing</td></tr>
+      </tbody>
+    </table>
+    <figure class="shot">
+      <img src="screenshots/app-kitchen-tab.png" alt="Screenshot: the Kitchen tab with the To make and Done lists">
+      <div class="placeholder">Screenshot: the Kitchen tab (To make / Done) and an order with its items, customisation and photos</div>
+      <figcaption><b>app-kitchen-tab.png</b></figcaption>
+    </figure>
+  </section>
+
+  <section id="website">
+    <h2>9. Orders from the website</h2>
+    <p>Customers can place an order themselves on the ordering page. Its address is your Odoo address followed by <code>/customorders</code>. On the app, the copy button at the bottom left of the Orders tab copies the link, ready to paste into a customer's chat.</p>
+    <ol>
+      <li>The customer chooses a custom or a bulk order, adds items (or describes their own idea), gives their details and consent, picks pickup or delivery with the day, and taps <b>Place order</b>. The website shows no prices and asks for no payment at this point.</li>
+      <li>The order arrives as <b>Awaiting approval</b> with a <b>Website</b> chip, on the phones of the outlet it is made for and of the outlet nearest to the customer.</li>
+      <li>The outlet calls the customer and completes the three steps on the order's page, then approves it.</li>
+    </ol>
+    <h3>The customer's own order page</h3>
+    <p>Every email to the customer carries a link to their order page. They can also find it with <b>Track your order</b>, using the order number and the mobile number together. The page shows the status, the day, the outlet and the items.</p>
+    <ul>
+      <li><b>Before the price is confirmed</b>, the payment box only says that the order value will be confirmed on a call.</li>
+      <li><b>After the price is confirmed</b>, it shows the order value, what is paid and what to pay, with the QR code, a <b>Pay with a UPI app</b> button, the UPI ID and the bank details.</li>
+      <li>Under <b>Paid already? Send us the proof</b> the customer enters the amount and the UTR, or adds up to 3 screenshots. It reaches the outlet as a payment <b>To check</b>.</li>
+      <li>Once the order is picked up, delivered, rejected or cancelled, the page shows only that the order is complete.</li>
+    </ul>
+    <figure class="shot">
+      <img src="screenshots/web-order-page.png" alt="Screenshot: the customer's order page with the status timeline and the payment box">
+      <div class="placeholder">Screenshot: the customer's order page with the status timeline, the payment box (QR, UPI ID) and the items</div>
+      <figcaption><b>web-order-page.png</b></figcaption>
+    </figure>
+    <p>If the customer gave an email, they get a message when the order is received, confirmed, ready, on its way, rejected or cancelled, when the price is confirmed, and when a manager changes the day, the outlet or the address.</p>
+  </section>
+
+  <section id="odoo">
+    <h2>10. In Odoo: managers and the accounts team</h2>
+    <p>Open the <b>Harley's Custom Orders</b> app.</p>
+    <table>
+      <thead><tr><th>Menu</th><th>What it is for</th></tr></thead>
+      <tbody>
+        <tr><td><b>Orders &gt; All Orders</b></td><td>Every order, as a board by status, a list, a calendar by day, or an analysis. Filters include Awaiting Approval, Money Due, Pickup Today and Overdue.</td></tr>
+        <tr><td><b>Orders &gt; To Approve</b></td><td>Orders that are Awaiting approval.</td></tr>
+        <tr><td><b>Orders &gt; Payments</b></td><td>Every payment and expense, with the filters To Check, To Verify, Expenses and To Reimburse.</td></tr>
+        <tr><td><b>Customers</b></td><td>One record per mobile number, with the customer's latest details, orders, order value and money due.</td></tr>
+        <tr><td><b>Catalogue</b></td><td>Items, Sections and Choices: what the app and the website offer.</td></tr>
+        <tr><td><b>Reporting</b></td><td>Orders Analysis and Payments Analysis.</td></tr>
+        <tr><td><b>Configuration</b></td><td>Settings, Calendar, Chefs and Payment Accounts.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Changing a price or giving a discount</h3>
+    <ol>
+      <li>Open the order. On the <b>Items</b> tab, type the item's <b>Price</b>. Leave it empty to use the <b>Sug Price</b> (the suggested price).</li>
+      <li>For a discount on the whole order, open the <b>Payments</b> tab and type the <b>Order Discount</b>.</li>
+      <li>The <b>Order Value</b> is worked out by Odoo: the items minus the discount. It cannot be typed.</li>
+      <li>Tell the outlet. They tap ⟳ on the app and confirm the new price with the customer.</li>
+    </ol>
+    <figure class="shot">
+      <img src="screenshots/odoo-order-payments-tab.png" alt="Screenshot: the Payments tab of an order in Odoo with Suggested Price, Order Discount, Order Value, Received and Due">
+      <div class="placeholder">Screenshot: an order's Payments tab in Odoo (Suggested Price, Order Discount, Order Value with its badge, Received, Due)</div>
+      <figcaption><b>odoo-order-payments-tab.png</b> — the badge beside Order Value reads <b>Confirmed</b> or <b>To confirm</b>.</figcaption>
+    </figure>
+    <p>If the price had already been confirmed, changing a price or the discount sets it back to <b>To confirm</b>, and the order's history notes what the price was. When a payment has already been taken, the app can no longer confirm the price: use <b>Confirm Price</b> on the order in Odoo after agreeing it with the customer. The manager's <b>Confirm Price</b> and <b>Approve</b> in Odoo do not ask for the kitchen check, so make sure the kitchen has agreed first.</p>
+
+    <h3>The buttons on an order</h3>
+    <table>
+      <thead><tr><th>Button</th><th>When</th><th>Who</th></tr></thead>
+      <tbody>
+        <tr><td><b>Send for Approval</b></td><td>A draft</td><td>Any user</td></tr>
+        <tr><td><b>Approve</b></td><td>Awaiting approval, with the price confirmed and the minimum payment confirmed</td><td>Manager</td></tr>
+        <tr><td><b>Request Changes</b> / <b>Reject</b></td><td>Awaiting approval or approved. Write the reason in <b>Manager Note</b> first: it is shown on the app.</td><td>Manager</td></tr>
+        <tr><td><b>Confirm Price</b> / <b>Change Price</b></td><td>To confirm the price from Odoo, or to open a confirmed price again</td><td>Manager</td></tr>
+        <tr><td><b>Ready</b></td><td>Approved</td><td>Manager</td></tr>
+        <tr><td><b>Picked Up</b>, <b>Out for Delivery</b>, <b>Delivered</b></td><td>Ready (a pickup needs the full payment), then out for delivery</td><td>Any user</td></tr>
+        <tr><td><b>WhatsApp</b></td><td>Opens the customer's chat with the order, its payment and its tracking link typed in. Nothing is sent until you press send. The <b>Customer Message</b> tab has the same text to copy.</td><td>Any user</td></tr>
+        <tr><td><b>Customer Page</b></td><td>Opens the customer's order page.</td><td>Any user</td></tr>
+        <tr><td><b>Cancel</b> / <b>Back to Draft</b></td><td>Any order not yet handed over; a rejected or cancelled order</td><td>Manager</td></tr>
+      </tbody>
+    </table>
+    <p><b>Print &gt; Order Sheet</b> gives a one-page sheet of what to make, with the customisation and the reference photos.</p>
+
+    <h3>Payments for the accounts team</h3>
+    <table>
+      <thead><tr><th>Status</th><th>Meaning</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td><b>To Check</b></td><td>Sent by the customer from their page, or an expense from an outlet.</td><td><b>Confirm</b> once it is checked, or <b>Reject</b>. The outlet can also confirm a customer's payment on the app.</td></tr>
+        <tr><td><b>Confirmed</b>, not verified</td><td>The outlet employee said they have the money. Listed under <b>To Verify</b>.</td><td><b>Verify</b> after matching it to the bank statement or the cash deposit. <b>Reject</b> if it never arrived: the order shows the money due again and its history names who confirmed it.</td></tr>
+        <tr><td><b>Confirmed</b> and verified</td><td>Checked by the corporate.</td><td>Nothing</td></tr>
+        <tr><td>Expense, <b>Reimbursed</b></td><td>The outlet has been paid back.</td><td>Tick <b>Reimbursed</b> when paid</td></tr>
+      </tbody>
+    </table>
+    <p>An order can only be deleted while it is a draft or cancelled. Outlet users see the orders taken at, or made for, their own outlets. Managers see all of them.</p>
+  </section>
+
+  <section id="setup">
+    <h2>11. Setting it up</h2>
+    <p>For Custom Orders Managers. Everything is under the <b>Harley's Custom Orders</b> app unless stated.</p>
+    <table>
+      <thead><tr><th>What</th><th>Where</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><b>Who can take orders</b></td><td>Settings &gt; Users, <b>Custom Orders</b>: User or Manager</td><td>The app's outlet logins are Users by default. The Orders tab shows on outlet phones, not on kitchen or Central Production phones.</td></tr>
+        <tr><td><b>Which outlets take pickups</b></td><td>Automatic</td><td>An outlet with an app login among its Allowed Users, except Central sites and cloud kitchens. The warehouse shows it as <b>Takes Customer Pickups</b>.</td></tr>
+        <tr><td><b>Sections</b></td><td>Catalogue &gt; Sections</td><td>Each section (Cakes, Macarons and so on) has its kind of order, product categories, usual lead time, price per kg, banner and the questions asked for its items. <b>Pull Products</b> adds the categories' products as inactive items.</td></tr>
+        <tr><td><b>Items</b></td><td>Catalogue &gt; Items</td><td>The name and photo customers see, minimum quantity and step, <b>Priced By</b> piece or kg, the price, the making time and the shapes, flavours and colours offered. Prices are never shown on the website.</td></tr>
+        <tr><td><b>Choices</b></td><td>Catalogue &gt; Choices</td><td>The shapes, flavours and colours, kept once and ticked on the items that offer them.</td></tr>
+        <tr><td><b>Time slots, occasions, closed days</b></td><td>Configuration &gt; Calendar</td><td>Time slots, occasions (always, or only around their dates) and the days no order can be made for.</td></tr>
+        <tr><td><b>Chefs</b></td><td>Configuration &gt; Chefs</td><td>The chef (an employee) and their kitchens. A kitchen cannot be an outlet that takes pickups.</td></tr>
+        <tr><td><b>Where customers pay</b></td><td>Configuration &gt; Payment Accounts</td><td>One account per GST company: bank details, UPI ID and optionally the bank's own QR image. Without a QR image, a UPI QR is made for the amount due. <b>Pull from Accounting</b> fetches the companies' bank accounts.</td></tr>
+        <tr><td><b>Numbers and links</b></td><td>Configuration &gt; Settings</td><td><b>Default Kitchen Number</b> and each GST company's own <b>Kitchen Number</b> (the app's Call kitchen button), the <b>Customer Help Number</b> shown to customers, and the <b>Ordering Page Link</b>.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="changes">
+    <h2>12. What changed recently</h2>
+    <p>Changes of November and December 2026. The Odoo side needs module version 19.0.1.26.0 or later. The app side is in version 5.5.8.</p>
+    <table>
+      <thead><tr><th>Change</th><th>What you will notice</th></tr></thead>
+      <tbody>
+        <tr><td><b>Payment rules</b></td><td>A custom order is paid in full and a bulk order at least half before it is confirmed. The old <b>Advance Asked</b> amount is gone.</td></tr>
+        <tr><td><b>Prices only in Odoo</b></td><td>Prices and discounts can no longer be typed on the app. A manager sets them in Odoo and the outlet taps ⟳.</td></tr>
+        <tr><td><b>One discount per order</b></td><td>The discount per item is gone. There is one <b>Order Discount</b>, and the <b>Order Value</b> is worked out and cannot be typed.</td></tr>
+        <tr><td><b>Refresh price</b></td><td>A ⟳ icon beside the confirm button on the Review, on an order's price step and in the confirm sheet, with a <b>Refreshing prices...</b> screen. Pulling down also refreshes.</td></tr>
+        <tr><td><b>Names</b></td><td><b>Suggested Price</b> replaces Suggested Value in Odoo (<b>Sug Price</b> in the items list). The app says <b>Order price</b> once a price or discount was set in Odoo.</td></tr>
+        <tr><td><b>Kitchen first</b></td><td>The price cannot be confirmed before the kitchen has said yes, on the Review and on the order's page.</td></tr>
+        <tr><td><b>Saved from the first item</b></td><td>The order is saved as a draft from the first item. The Save draft buttons and the order number card on the Review are gone.</td></tr>
+        <tr><td><b>Newest first</b></td><td>The Orders lists show the most recently created order on top.</td></tr>
+        <tr><td><b>Take payment</b></td><td>No Advance and Balance tabs when the full amount is due, and clearer wording about the amount and the locked price.</td></tr>
+        <tr><td><b>Payment details</b></td><td>The account details and the QR are shown to staff whenever something is due, also before the price is confirmed.</td></tr>
+        <tr><td><b>Price change call removed</b></td><td>The Call for price change button and its numbers in Settings are gone. Settings shows the default and the company's kitchen number side by side.</td></tr>
+        <tr><td><b>Pickup needs full payment</b></td><td>An order cannot be marked picked up while money is due.</td></tr>
+        <tr><td><b>No separate making step</b></td><td>An approved order goes straight to Ready. The chef has one button: <b>Ready</b>.</td></tr>
+        <tr><td><b>Kitchen tab</b></td><td>Chefs have their own tab, see a draft once it has items and a date, and can say <b>We can make it</b> before the order is placed.</td></tr>
+        <tr><td><b>Price by piece or kg</b></td><td>A catalogue item can be priced by the piece or by the kg, and the working is shown.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="faq">
+    <h2>13. Common questions</h2>
+    <div class="callout warn">
+      <b>Why can't I confirm the price?</b>
+      Either the kitchen has not said yes yet (do step 1 first), or an item shows Price on call. Ask a Custom Orders Manager to set that item's price in Odoo, then tap ⟳.
+    </div>
+    <div class="callout warn">
+      <b>The customer asks for a discount. What do I do?</b>
+      Only a Custom Orders Manager can give one, in Odoo. After they save it, tap ⟳ and confirm the new price with the customer.
+    </div>
+    <div class="callout warn">
+      <b>The price has to change after the customer paid.</b>
+      The price is locked on the app after a payment. A manager changes it in Odoo and confirms it there with Confirm Price.
+    </div>
+    <div class="callout warn">
+      <b>I don't see the QR in Payment details.</b>
+      The QR shows while something is due. If nothing is due, the sheet says so. If it says no payment account is set, ask a manager to add one for the outlet's GST company under Configuration &gt; Payment Accounts.
+    </div>
+    <div class="callout warn">
+      <b>The customer paid online and sent the proof.</b>
+      The payment shows as To check on the order. Check that the money has arrived, then tap Confirm beside it.
+    </div>
+    <div class="callout warn">
+      <b>I can't mark the order as picked up.</b>
+      Money is still due. The button shows the amount: take it with Take payment, then hand the order over.
+    </div>
+    <div class="callout warn">
+      <b>There is no signal at the outlet.</b>
+      The order is kept on the phone and shown as Not sent yet. It is sent the next time the Orders list is refreshed with signal. Payments are taken on the order after it is sent.
+    </div>
+    <div class="callout warn">
+      <b>An order was placed by mistake.</b>
+      While it is Awaiting approval, open it and tap Cancel order. Once it is approved, ask a manager to cancel it in Odoo.
+    </div>
+    <div class="callout warn">
+      <b>Why does the chef not see the price or the customer's number?</b>
+      By design. The kitchen's phone shows only what to make, for which outlet and by when.
+    </div>
+  </section>
+
+  <footer>
+    User guide — Harleys Odoo 19 Enterprise. For the technical implementation reference, see the <a href="developer-guide.html">Developer Guide</a>. For what to check before a release, see the <a href="testing-guide.html">Testing Points</a>.
+  </footer>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>

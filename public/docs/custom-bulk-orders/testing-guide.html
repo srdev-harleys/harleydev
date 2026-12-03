@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Custom &amp; Bulk Orders — Testing Points</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">Testing Points — Harleys Odoo 19 Enterprise</p>
+    <h1>Custom &amp; Bulk Orders</h1>
+    <p class="dek">What to check before a release of Custom &amp; Bulk Orders moves to the next environment: the automated tests first, then manual checks on the app, the kitchen's phone, the website and Odoo, each with the result to expect.</p>
+    <div class="meta">
+      <span><b>Covers</b> harleys_custom 19.0.1.26.0, the Harley's app 5.5.8 (build 22) and the ordering site</span>
+      <span><b>Audience</b> Testers, developers and whoever signs off a release</span>
+      <span><b>Size</b> 26 automated tests and 147 manual checks</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#how">How to use this page</a></li>
+      <li><a href="#setup">Before you start</a></li>
+      <li><a href="#automated">Automated tests</a></li>
+      <li><a href="#recent">Recent changes: retest these first</a></li>
+      <li><a href="#order">Taking an order on the app</a></li>
+      <li><a href="#review">The Review of a new order</a></li>
+      <li><a href="#kitchen-check">Kitchen check</a></li>
+      <li><a href="#prices">Prices and discounts</a></li>
+      <li><a href="#payments">Payments</a></li>
+      <li><a href="#handover">Approval and handover</a></li>
+      <li><a href="#chef">The kitchen's phone</a></li>
+      <li><a href="#website">The website</a></li>
+      <li><a href="#odoo">Odoo screens and access</a></li>
+      <li><a href="#messages">Emails and messages</a></li>
+      <li><a href="#api">Checks for developers</a></li>
+      <li><a href="#alongside">Shipped alongside: MR Ack columns</a></li>
+      <li><a href="#signoff">Sign-off</a></li>
+    </ol>
+  </nav>
+
+  <section id="how">
+    <h2>1. How to use this page</h2>
+    <p>Each check has an ID, what to do and what to expect. Text in double quotes is the exact message the app, the website or Odoo should show. A check passes only when the result matches.</p>
+    <ul>
+      <li><b>Order of work:</b> run the automated tests (section 3), then the recent changes (section 4), then the remaining sections.</li>
+      <li><b>Where:</b> Integration Test first, then UAT Test. Upgrade Odoo on an environment before testing the app against it.</li>
+      <li><b>When a check fails:</b> note its ID, the order number, the exact message shown and a screenshot.</li>
+      <li><b>Amounts:</b> the examples use a cake of 1.5 kg at ₹2,300 a kg (₹3,450) and 200 pieces at ₹60 (₹12,000, half ₹6,000). Use the figures of your own catalogue.</li>
+    </ul>
+    <div class="callout warn">
+      <b>Test orders are real records</b>
+      An order made while testing stays on that environment, and its emails go to the address typed on it. Use a customer name that marks it as a test, your own mobile number and your own email, and cancel the order when you are done.
+    </div>
+  </section>
+
+  <section id="setup">
+    <h2>2. Before you start</h2>
+    <table>
+      <thead><tr><th>Needed</th><th>Where</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><b>Odoo upgraded</b></td><td>Apps, in developer mode</td><td><code>harleys_custom</code> at 19.0.1.26.0 or later and <code>harleys_mobile_challan</code> at 19.0.6.24.0 or later.</td></tr>
+        <tr><td><b>The app</b></td><td>The phone, or the portal's web app</td><td>Version 5.5.8 (build 22) or later, set up for the environment under test. On Android a test build carries the environment in its name and sits beside the production app.</td></tr>
+        <tr><td><b>An outlet phone</b></td><td>Inventory: the warehouse and its Allowed Users</td><td>An outlet whose warehouse shows <b>Takes Customer Pickups</b>, its app login (a Custom Orders User) and an employee to sign in with.</td></tr>
+        <tr><td><b>A second outlet</b></td><td>The same</td><td>In another GST company if possible, for the checks across outlets (D6, D15).</td></tr>
+        <tr><td><b>A chef and a kitchen phone</b></td><td>Custom Orders: Configuration &gt; Chefs</td><td>An employee with a login, and a kitchen (a Central Production or kitchen, not an outlet) of the same GST company as the outlet. Set a second phone up at that kitchen with the chef's login.</td></tr>
+        <tr><td><b>Odoo users</b></td><td>Settings &gt; Users</td><td>One Custom Orders <b>Manager</b>, and one Custom Orders <b>User</b> who is not a manager.</td></tr>
+        <tr><td><b>A payment account</b></td><td>Configuration &gt; Payment Accounts</td><td>For the outlet's GST company, with a UPI ID.</td></tr>
+        <tr><td><b>Kitchen numbers</b></td><td>Configuration &gt; Settings</td><td><b>Default Kitchen Number</b>, and the company's own <b>Kitchen Number</b>.</td></tr>
+        <tr><td><b>Catalogue items</b></td><td>Catalogue &gt; Items</td><td>One priced by the kg, one priced by the piece, one with no price, and one product that has sizes.</td></tr>
+        <tr><td><b>Calendar</b></td><td>Configuration &gt; Calendar</td><td>A time slot, an occasion and a closed day within the next week.</td></tr>
+        <tr><td><b>A test customer</b></td><td>Your own details</td><td>A mobile number and an email you can read. Every email to the customer is also kept in the order's history in Odoo.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="automated">
+    <h2>3. Automated tests</h2>
+    <p>Run on a scratch database with its own filter and ports, one run at a time. The development server is not touched.</p>
+    <pre><code>cd ~/Vineeth/Odoo
+odoo_code/venv/bin/python odoo_code/odoo/odoo-bin -c odoo_code/config/odoo.conf \
+  -d rt_custom --db-filter='^rt_custom$' -i harleys_custom --test-tags=/harleys_custom \
+  --stop-after-init --workers=0 --http-port=8197 --gevent-port=8196 --logfile=/tmp/rt_custom.log
+dropdb rt_custom
+grep -E "odoo.tests.result| (FAIL|ERROR): " /tmp/rt_custom.log</code></pre>
+    <table>
+      <thead><tr><th>Suite</th><th>Install and tags</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>Custom &amp; Bulk Orders</td><td><code>-i harleys_custom --test-tags=/harleys_custom</code></td><td>The log ends with <code>0 failed, 0 error(s) of 19 tests</code>.</td></tr>
+        <tr><td>MO / MR acknowledgement</td><td><code>-i harleys_mobile_challan --test-tags=/harleys_mobile_challan:TestProductionAck</code></td><td>The log ends with <code>0 failed, 0 error(s) of 7 tests</code>.</td></tr>
+      </tbody>
+    </table>
+    <p>Last run on 3 December 2026, on <code>dev</code> at commit <code>8409667</code>: both suites passed.</p>
+    <p>The automated tests cover the models and the three APIs. They do not cover the app's screens, the website's pages, the real pincode lookups, email delivery or a QR scanned by a UPI app. The manual checks below do.</p>
+  </section>
+
+  <section id="recent">
+    <h2>4. Recent changes: retest these first</h2>
+    <table>
+      <thead><tr><th>Change</th><th>Checks</th></tr></thead>
+      <tbody>
+        <tr><td>A custom order is paid in full, a bulk order at least half</td><td>M1, M2, M3, H2, H3</td></tr>
+        <tr><td>Prices and discounts only in Odoo</td><td>P4, P5, P6, A1, A2</td></tr>
+        <tr><td>One order discount, Order Value worked out</td><td>P5, D2, D3</td></tr>
+        <tr><td>Refresh price icon and its loader</td><td>P4, P9, P10, P11</td></tr>
+        <tr><td>"Suggested price" and "Order price"</td><td>P4, D2, D3</td></tr>
+        <tr><td>Kitchen before price</td><td>R3, K4, K5</td></tr>
+        <tr><td>Saved from the first item, no Save draft button</td><td>O1, O2, O3, O4, R7</td></tr>
+        <tr><td>Newest order first</td><td>O14</td></tr>
+        <tr><td>Take payment without Advance and Balance for a full payment</td><td>M1, M3</td></tr>
+        <tr><td>Account details and QR shown to staff at all times</td><td>M8, M9, M10</td></tr>
+        <tr><td>Price change call and its numbers removed</td><td>P6, D5</td></tr>
+        <tr><td>Pickup blocked while money is due</td><td>H5, H6</td></tr>
+        <tr><td>No separate making step</td><td>H4, C6</td></tr>
+        <tr><td>The Kitchen tab</td><td>C1 to C9</td></tr>
+        <tr><td>Price by the piece or by the kg</td><td>P1, P2, P3</td></tr>
+        <tr><td>MR Ack columns</td><td>X1, X2</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="order">
+    <h2>5. Taking an order on the app</h2>
+    <p>On the outlet's phone, in the <b>Orders</b> tab.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>O1</td><td>Tap <b>New order</b> and add one item.</td><td>An order number (CO/year/number) appears at the top of the screen. In Odoo the order is a Draft with channel App, From Outlet this outlet and Taken By the employee signed in. The form has no Save draft button.</td></tr>
+        <tr><td>O2</td><td>Go on through steps 2 and 3, then change the item's quantity.</td><td>Odoo still has one order with that number. It carries the latest customer, day and quantity.</td></tr>
+        <tr><td>O3</td><td>Leave with the back button.</td><td>"CO/… saved as a draft." The order is first under <b>Active</b>, as a Draft. <b>Edit</b> continues it.</td></tr>
+        <tr><td>O4</td><td>Open <b>New order</b> and leave without entering anything.</td><td>The form closes. No draft is created.</td></tr>
+        <tr><td>O5</td><td>On step 2 enter the mobile number of a customer who has ordered before.</td><td>"Welcome back, (name): details filled from their last order." The name, email and address are filled in.</td></tr>
+        <tr><td>O6</td><td>Try to go on without, in turn: an item, a valid mobile number, the name, the consent tick, a day, the address of a delivery.</td><td>Each time the step does not change. Without an item: "Add at least one item." Otherwise "Please complete the highlighted fields.", with the reason under the field, for example "Enter a valid 10-digit mobile number." or "The customer's consent is needed to process this order."</td></tr>
+        <tr><td>O7</td><td>On step 3 try a day that is Closed in the Calendar.</td><td>The day cannot be picked.</td></tr>
+        <tr><td>O8</td><td>Pick a day sooner than the item's making time.</td><td>"These items usually need (N) hours. The manager will confirm." The order can still go on.</td></tr>
+        <tr><td>O9</td><td>For a pickup, enter the customer's pincode.</td><td>The nearest pickup outlet is suggested. <b>Change</b> lists the outlets nearest first. Central sites and cloud kitchens are not offered.</td></tr>
+        <tr><td>O10</td><td>For a delivery, enter a map link that does not start with https://.</td><td>"Paste the Google Maps link as shared (https://...)."</td></tr>
+        <tr><td>O11</td><td>Tap <b>Custom design</b>, describe an item that is not in the list, pick its type and add a photo.</td><td>The item is added under the name typed. On the Review it shows <b>Price on call</b>.</td></tr>
+        <tr><td>O12</td><td>Add reference photos to one item until no more can be added.</td><td>Five at most. In Odoo the item carries the same photos.</td></tr>
+        <tr><td>O13</td><td>Turn on airplane mode. Enter an item and a customer, then leave.</td><td>"No signal: the draft is saved on this phone and sent when back online." The order is listed as <b>Not sent yet</b>. With signal back, refreshing the list sends it, and Odoo has it once.</td></tr>
+        <tr><td>O14</td><td>Create three orders one after another, then edit the oldest of them.</td><td>The newest created stays on top of <b>Active</b>. The edited order does not move up.</td></tr>
+        <tr><td>O15</td><td>Open a draft, tap <b>Place order</b> and confirm.</td><td>"Sent for approval." The status is Awaiting approval, <b>Edit</b> is gone, and the three steps show on the page.</td></tr>
+        <tr><td>O16</td><td>Look through the three lists.</td><td><b>Active</b> holds drafts, awaiting approval and approved. <b>Ready</b> holds ready and out for delivery. <b>Done</b> holds picked up, delivered, cancelled and rejected.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="review">
+    <h2>6. The Review of a new order</h2>
+    <p>The fourth step of a new order. Its three steps are kept on the phone and sent together with <b>Confirm order</b>.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>R1</td><td>Reach the Review with none of the three steps done.</td><td>Above the button: "Step 1: check with the kitchen." <b>Confirm order</b> cannot be tapped.</td></tr>
+        <tr><td>R2</td><td>Tap <b>Kitchen said yes</b>, then <b>Yes, it can</b>.</td><td>Step 1 is done. The line reads "Step 2: confirm the price with the customer."</td></tr>
+        <tr><td>R3</td><td>On a fresh Review, before step 1, look at the price button and at step 3.</td><td>The price button reads <b>Check with the kitchen first (step 1)</b> and cannot be tapped. Step 3 says "Check with the kitchen first (step 1)."</td></tr>
+        <tr><td>R4</td><td>Tap <b>Customer agreed · confirm ₹…</b>.</td><td>Step 2 is done. A custom order reads "Step 3: take the payment in full.", a bulk order "Step 3: take at least half (₹…)."</td></tr>
+        <tr><td>R5</td><td>Take the payment, tap <b>Confirm order</b>, then <b>Confirm order</b> in the question.</td><td>The question reads "Kitchen checked, order price ₹…, received ₹…. It goes to the kitchen in your name." Then "CO/… confirmed: sent to the kitchen." and the order opens as Approved.</td></tr>
+        <tr><td>R6</td><td>Open that order in Odoo.</td><td>Status Approved. On the <b>Taken</b> tab, Kitchen Checked By is the employee and Approved By is their login. The payment is Confirmed and not verified. The history has the kitchen check, the price with each item, the payment and the approval.</td></tr>
+        <tr><td>R7</td><td>On another order, record a payment on the Review, then press back.</td><td>"Leave this order?" with <b>Discard</b>, <b>Stay</b> and <b>Save draft</b>. Save draft answers "Payments are saved with the confirmed order: confirm it, or remove the payments to save a draft."</td></tr>
+        <tr><td>R8</td><td>Complete the three steps, turn on airplane mode, then <b>Confirm order</b>.</td><td>"No signal: the order is saved on this phone and sent when back online. Take its payments on the order once it is sent. Approve it there too." Once sent, the order is Awaiting approval with the kitchen check and the price confirmed, and without the payment.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="kitchen-check">
+    <h2>7. Kitchen check</h2>
+    <p>On the page of an order that is Awaiting approval. A website order is a good one to use.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>K1</td><td>Tap <b>Call kitchen</b>.</td><td>The dialler opens with the Kitchen Number of the To outlet's GST company, else the Default Kitchen Number. With no number set at all, the button is not shown.</td></tr>
+        <tr><td>K2</td><td>Tap <b>Kitchen said yes</b>, then <b>Yes, it can</b>.</td><td>The question reads "The kitchen can make it?" Then "Saved: the kitchen can make it." Step 1 shows "The kitchen can make it" and "Checked by (you)". The order's history in Odoo: "(you) checked with the kitchen that it can be made by (date)."</td></tr>
+        <tr><td>K3</td><td>On another order, let the chef tap <b>We can make it</b> first.</td><td>On the outlet's phone step 1 is already done, checked by the chef. History: "(chef) (kitchen) said it can be made by (date)."</td></tr>
+        <tr><td>K4</td><td>On an order with no kitchen check, look at step 2 and at the Payment card.</td><td><b>Confirm price</b> cannot be tapped. The Payment card says "Check with the kitchen first (step 1)." The line above the buttons reads "Step 1: check with the kitchen."</td></tr>
+        <tr><td>K5</td><td>On the same order, open <b>Details</b> on the Payment card.</td><td>There is no <b>Confirm a new price</b>. The price cannot be confirmed from this sheet before the kitchen check.</td></tr>
+        <tr><td>K6</td><td>After the kitchen check, before the price is confirmed, look at the Payment card.</td><td>"Confirm the price first (step 2)." Take payment cannot be used yet.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="prices">
+    <h2>8. Prices and discounts</h2>
+    <p>Prices are typed in Odoo by a Custom Orders Manager: the item's <b>Price</b> on the Items tab, the <b>Order Discount</b> on the Payments tab.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>P1</td><td>Order an item priced by the kg, 1.5 kg, quantity 1. Then quantity 2.</td><td>The working reads "1.5 kg × ₹2,300", then "2 × 1.5 kg = 3 kg × ₹2,300". The amount is the kg times the price per kg.</td></tr>
+        <tr><td>P2</td><td>Order 200 of an item priced by the piece.</td><td>The working reads "200 × ₹60" and the amount is ₹12,000.</td></tr>
+        <tr><td>P3</td><td>Order an item that has no price.</td><td>It shows <b>Price on call</b>. The confirm button reads <b>An item has no price yet</b>.</td></tr>
+        <tr><td>P4</td><td>In Odoo type that item's <b>Price</b>. On the app tap ⟳.</td><td>"Refreshing prices..." and then "Prices refreshed from Odoo." on the Review. The item shows <b>Price set in Odoo</b> and the total is now labelled <b>Order price</b> instead of Suggested price.</td></tr>
+        <tr><td>P5</td><td>In Odoo type an <b>Order Discount</b> of ₹100. On the app tap ⟳.</td><td>The Discount row shows − ₹100 and the total is the items less the discount. In Odoo the Payments tab shows Suggested Price, Order Discount and a read-only Order Value with the badge <b>To confirm</b>.</td></tr>
+        <tr><td>P6</td><td>Look for a way to type a price or a discount on the app, and for a price change call button.</td><td>There is none: not on the Review, not on the order's page, not in the sheets.</td></tr>
+        <tr><td>P7</td><td>On an order's page tap <b>Confirm price</b>, then <b>Customer agreed · confirm ₹…</b>.</td><td>"Price confirmed: the customer is emailed how to pay." In Odoo the badge reads <b>Confirmed</b>. History: "(you) confirmed the price with the customer: ₹…" with each item's price and the order discount.</td></tr>
+        <tr><td>P8</td><td>In Odoo change the discount on that confirmed order.</td><td>The badge goes back to <b>To confirm</b>. History: "(manager) reopened the price to change it in Odoo: it was ₹…" The app, after ⟳, asks for the price to be confirmed again.</td></tr>
+        <tr><td>P9</td><td>On a Review with the price already confirmed, have the price changed in Odoo, then tap ⟳.</td><td>Step 2 is open again with the new total. Without a change in the total, step 2 stays done.</td></tr>
+        <tr><td>P10</td><td>On an order's page, pull the screen down.</td><td>The prices and the discount are loaded again, as with ⟳.</td></tr>
+        <tr><td>P11</td><td>Tap ⟳ several times quickly.</td><td>One "Refreshing prices..." screen covers the page until it is done. Further taps do nothing meanwhile.</td></tr>
+        <tr><td>P12</td><td>Take a payment, then look at step 2 and at <b>Details</b>.</td><td>"Payment received, so the price is locked. Only a Custom Orders Manager can change it in Odoo." There is no confirm button and no <b>Confirm a new price</b>.</td></tr>
+        <tr><td>P13</td><td>On that paid order, a manager changes a price in Odoo and presses <b>Confirm Price</b>.</td><td>The badge reads Confirmed again and <b>Due</b> follows the new value. The customer is emailed the new order value.</td></tr>
+        <tr><td>P14</td><td>On a draft with a price typed in Odoo, change the customer's name on the app. Then change that item's quantity.</td><td>After the name change the price is still there. After the quantity change the price is gone and the item shows its suggested price again.</td></tr>
+        <tr><td>P15</td><td>Change an item's price in the catalogue.</td><td>Orders already placed keep their Sug Price. A new order uses the new price.</td></tr>
+        <tr><td>P16</td><td>In Odoo edit <b>Kg</b> on an item whose order price is not confirmed. Then confirm the price.</td><td>Sug Price and Order Value follow the kg. After the price is confirmed, Kg can no longer be edited.</td></tr>
+        <tr><td>P17</td><td>On a confirmed price, change an item's quantity in Odoo.</td><td>The Order Value does not move. It changes only after the price is opened again.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="payments">
+    <h2>9. Payments</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>M1</td><td>On a custom order with the price confirmed, tap <b>Take payment</b>.</td><td>"Collect the full amount of ₹…" The amount is filled in. There are no Advance and Balance tabs.</td></tr>
+        <tr><td>M2</td><td>Lower the amount below the full amount.</td><td>"A custom order is paid in full: enter ₹…" The payment cannot be saved.</td></tr>
+        <tr><td>M3</td><td>On a bulk order, tap <b>Take payment</b>. Enter less than half, then half.</td><td>"Order price ₹…, ₹… due." with <b>Advance</b> and <b>Balance</b>. Below half: "A bulk order needs at least half its price first: enter ₹… or more." Half is accepted.</td></tr>
+        <tr><td>M4</td><td>Fill everything in but leave <b>I have received ₹…</b> unticked.</td><td><b>Save payment</b> cannot be tapped until the box is ticked.</td></tr>
+        <tr><td>M5</td><td>Enter more than what is due and save.</td><td>"More than is due", with the order price, already paid, due, this payment and over by. <b>Change it</b> goes back. <b>Save anyway</b> saves it.</td></tr>
+        <tr><td>M6</td><td>Save a payment with a mode, a reference and a photo.</td><td>In Odoo the payment has the mode, the reference and the photo under Customer's Proof.</td></tr>
+        <tr><td>M7</td><td>Look at that payment on the app and in Odoo.</td><td>On the app it shows as <b>Received</b>. In Odoo it is Confirmed, Checked By the employee's login, not Verified, and the order counts it under Payments To Verify. History: "(you) received and confirmed ₹…"</td></tr>
+        <tr><td>M8</td><td>Before the price is confirmed, open <b>Details</b> on the Payment card.</td><td>The QR, the UPI ID, the account number, IFSC, bank and GSTIN are shown, with <b>Copy all</b> and <b>Share</b>. The chip reads <b>Price to confirm</b>.</td></tr>
+        <tr><td>M9</td><td>Open <b>Details</b> on an order paid in full.</td><td>"Paid in full: nothing is due, so no QR."</td></tr>
+        <tr><td>M10</td><td>Open <b>Details</b> on an order of a GST company that has no payment account.</td><td>"No payment account is set for this outlet's company in Odoo."</td></tr>
+        <tr><td>M11</td><td>Scan the QR with a UPI app. Do not pay.</td><td>The payee is the account's holder and the amount is what is due now.</td></tr>
+        <tr><td>M12</td><td>Send a payment proof from the customer's page (W9), then open the order on the app.</td><td>The payment shows as <b>To check</b>. <b>Confirm</b> asks "Only if the money has reached us: cash in hand, or the UPI / bank credit seen. It is confirmed in Odoo in your name." After confirming it shows as Received.</td></tr>
+        <tr><td>M13</td><td>As a manager, open Orders &gt; Payments, filter <b>To Verify</b> and press <b>Verify</b>.</td><td>The payment is Verified and leaves the filter.</td></tr>
+        <tr><td>M14</td><td>As a manager, <b>Reject</b> a payment the outlet had confirmed.</td><td>The order shows the money as due again. History: "(manager) rejected the (kind) of ₹… that (employee) confirmed."</td></tr>
+        <tr><td>M15</td><td>On the app tap <b>Add an expense (cab, auto…)</b>, with an amount, a note and a photo of the bill.</td><td>"Expense saved: the corporate checks it." In Odoo it is an Expense, To Check, with the outlet under Paid By Outlet. It is not counted in Received.</td></tr>
+        <tr><td>M16</td><td>As a manager confirm the expense, then tick <b>Reimbursed</b>.</td><td>The order's Expenses total shows it. The payment leaves the <b>To Reimburse</b> filter.</td></tr>
+        <tr><td>M17</td><td>On a bulk order approved at half, take the rest with <b>Balance</b>.</td><td>The order shows Paid and nothing due.</td></tr>
+        <tr><td>M18</td><td>As a Custom Orders User who is not a manager, try <b>Confirm</b>, <b>Verify</b> and <b>Reject</b> on a payment in Odoo.</td><td>None of the three buttons is shown. Called any other way, each answers "Only a Custom Orders Manager can do this."</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="handover">
+    <h2>10. Approval and handover</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>H1</td><td>With the three steps done on an order's page, tap <b>Approve</b> and confirm.</td><td>The question reads "The kitchen can make it, the price is agreed and ₹… is in. It goes to the kitchen in your name." Then "Approved: sent to the kitchen." History: "(you) approved it."</td></tr>
+        <tr><td>H2</td><td>As a manager in Odoo, press <b>Approve</b> on an order whose price is not confirmed. Then on one with the price confirmed and no payment.</td><td>"(order) needs its price confirmed with the customer first." Then "(order) needs its payment confirmed first: a custom order in full, a bulk order at least half."</td></tr>
+        <tr><td>H3</td><td>Leave a customer's payment as To check and look at <b>Approve</b> on the app.</td><td>It cannot be tapped. The line reads "Step 3: take a payment." A payment to check does not count.</td></tr>
+        <tr><td>H4</td><td>Have the chef tap <b>Ready</b> (or a manager press Ready in Odoo).</td><td>The order moves from Approved straight to Ready at outlet and to the <b>Ready</b> list. There is no In production step.</td></tr>
+        <tr><td>H5</td><td>On a ready pickup order with money due, look at the button. Then press <b>Picked Up</b> in Odoo.</td><td>The button reads <b>Take ₹… before pickup</b> and cannot be tapped. Odoo answers "(order) has money due: take the full payment before it is picked up."</td></tr>
+        <tr><td>H6</td><td>Take the balance, then tap <b>Customer picked it up</b> and confirm.</td><td>"Marked as picked up." The order is under <b>Done</b>.</td></tr>
+        <tr><td>H7</td><td>On a ready delivery order tap <b>Send out for delivery</b>, then <b>Delivered</b>.</td><td>"Out for delivery." and then "Marked as delivered." <b>Navigate</b> opens Google Maps. Money due does not block a delivery.</td></tr>
+        <tr><td>H8</td><td>On an order Awaiting approval tap <b>Cancel order</b> and confirm. Then look at an approved order.</td><td>"Cancel this order?", "It is withdrawn before approval.", then "Order cancelled." An approved order has no Cancel order button.</td></tr>
+        <tr><td>H9</td><td>As a manager press <b>Request Changes</b> with an empty Manager Note. Then write a note and press it again.</td><td>"Write in Manager Note what needs to change." With the note, the order is a Draft again. The app shows <b>Changes requested</b> and "The manager asks for changes" with the note. <b>Edit</b> and <b>Place order</b> send it again.</td></tr>
+        <tr><td>H10</td><td>As a manager press <b>Reject</b> with an empty note, then with a note.</td><td>"Write in Manager Note why the order is rejected." With the note the order is Rejected and the app shows "Rejected by the manager" with the note.</td></tr>
+        <tr><td>H11</td><td>As a manager press <b>Cancel</b> on an approved order, then <b>Back to Draft</b>.</td><td>"Cancel this order?" The order is Cancelled, then a Draft again.</td></tr>
+        <tr><td>H12</td><td>As a manager try to delete an approved order.</td><td>"Only draft or cancelled orders can be deleted. Cancel (order) first."</td></tr>
+        <tr><td>H13</td><td>On an order's page tap the share icon.</td><td><b>Share as picture</b> and <b>Share as PDF</b> open the phone's share sheet with the order.</td></tr>
+        <tr><td>H14</td><td>On an Android phone, wait after an order is approved, sent back, rejected, made ready or cancelled.</td><td>A notification arrives: within about 2 minutes with the app open, within about 15 minutes with it in the background.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="chef">
+    <h2>11. The kitchen's phone</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>C1</td><td>Set a phone up at the kitchen with the chef's login.</td><td>It shows the <b>Kitchen</b> tab and no Orders tab. A chef who is not also an ACK employee there has no Production and Materials tabs.</td></tr>
+        <tr><td>C2</td><td>Compare the list with Odoo.</td><td>Only orders whose To outlet belongs to the kitchen's GST company are listed.</td></tr>
+        <tr><td>C3</td><td>On the outlet's phone start an order with an item but no day. Then set the day.</td><td>The order is not on the kitchen's phone without a day. With the day it is listed as <b>New</b> in red. Opened, it reads "Not placed yet · can you make it?"</td></tr>
+        <tr><td>C4</td><td>Open it, tap <b>We can make it</b> and confirm.</td><td>"Saved: the outlet can confirm it." The label turns blue and the page says "Waiting for the outlet to place it" (or "to confirm" once it is placed).</td></tr>
+        <tr><td>C5</td><td>Read the whole order page on the kitchen's phone.</td><td>Day and time, outlet, items with quantity, weight, customisation, notes and photos. No price, no payment, no customer name or number.</td></tr>
+        <tr><td>C6</td><td>After the outlet approves the order, tap <b>Ready</b>.</td><td>The order was listed as <b>To make</b>. Then "Marked ready." and it moves to <b>Done</b>. History: "(chef) (kitchen): Ready at Outlet."</td></tr>
+        <tr><td>C7</td><td>Look at an order that is not approved yet.</td><td>There is no Ready button.</td></tr>
+        <tr><td>C8</td><td>Open <b>Done</b>.</td><td>The orders made ready in the last 7 days, or "Nothing made in the last 7 days."</td></tr>
+        <tr><td>C9</td><td>Search by an order number, an item name and an outlet name.</td><td>Each finds the matching orders. Otherwise: No order matches "(text)".</td></tr>
+        <tr><td>C10</td><td>In Configuration &gt; Chefs add an outlet that takes pickups as a kitchen.</td><td>"(outlet) takes customer pickups: a chef's kitchen can't be an outlet."</td></tr>
+        <tr><td>C11</td><td>Add the same employee as a chef a second time.</td><td>"This employee is already a chef."</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="website">
+    <h2>12. The website</h2>
+    <p>In a browser, at the Odoo address followed by <code>/customorders</code>.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>W1</td><td>Open <code>/customorders</code> and the ordering page.</td><td>The site loads with its pictures. No price is shown anywhere.</td></tr>
+        <tr><td>W2</td><td>Place a custom order with an item, your details, the consent and a day.</td><td>"Thank you, (name)! Your order is in." with the order number. In Odoo the order is Awaiting Approval with channel Website. On the app it carries a <b>Website</b> chip and "Ordered online by the customer".</td></tr>
+        <tr><td>W3</td><td>Check From Outlet and To Outlet of that order.</td><td>To Outlet is the outlet chosen. From Outlet is the pickup outlet nearest to the pincode given.</td></tr>
+        <tr><td>W4</td><td>Try to place an order without the name, the consent, a valid mobile number or a day.</td><td>The order is not placed and the missing detail is named.</td></tr>
+        <tr><td>W5</td><td>Compare the catalogue with the app.</td><td>A section marked Props and inactive items are not on the website.</td></tr>
+        <tr><td>W6</td><td>Look at the days, the time slots and the occasions.</td><td>A closed day cannot be picked. A slot that has started today is not offered. The occasions are those of the Calendar.</td></tr>
+        <tr><td>W7</td><td>Use <b>Track your order</b> with the order number and the mobile number. Then with a wrong mobile number. Then with a mobile number of 5 digits.</td><td>The order's page opens, for its full number (CO/2026/00012) and for its last digits (12). Wrong mobile: "No open order matches these details. Check the order number and mobile number, or call us." Short mobile: "Enter your order number and your 10-digit mobile number."</td></tr>
+        <tr><td>W8</td><td>Open the order's page before the price is confirmed, then after.</td><td>Before: the payment box only says the order value will be confirmed on a call. After: the order value, what is paid and what to pay, with the QR, the UPI button, the UPI ID and the bank details.</td></tr>
+        <tr><td>W9</td><td>Under <b>Paid already?</b> send the amount with a reference or a screenshot. Then try with neither.</td><td>"Thank you! We will check it and update your order." The payment is listed as Checking, and is To Check in Odoo, marked Sent by Customer. With neither: "Add the payment screenshot or its reference number."</td></tr>
+        <tr><td>W10</td><td>Send five proofs without confirming any, then a sixth.</td><td>"We are checking your earlier payments; we'll be in touch."</td></tr>
+        <tr><td>W11</td><td>After the order is picked up, open its page and track it again.</td><td>"This order is complete. Thank you for choosing Harley's!" and nothing else of the order. Track your order no longer finds it.</td></tr>
+        <tr><td>W12</td><td>Place six orders within an hour from the same connection.</td><td>The sixth is refused: "Too many orders from here. Please call us."</td></tr>
+        <tr><td>W13</td><td>Look an order up more than 20 times within an hour.</td><td>"Too many searches from here. Try again later."</td></tr>
+        <tr><td>W14</td><td>Only where the captcha keys are set: look an order up without ticking the box.</td><td>"Please complete the security check." No lookup is made.</td></tr>
+        <tr><td>W15</td><td>Open an order's link without its last slash, and an address that does not exist.</td><td>The first goes to the same address with the slash and shows the order. The second shows the site's own not-found page.</td></tr>
+        <tr><td>W16</td><td>On the app's Orders tab tap the copy button at the bottom left and paste the link in a browser.</td><td>"Ordering link copied. Paste it in the customer's chat." The link opens the ordering page of this environment.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="odoo">
+    <h2>13. Odoo screens and access</h2>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>D1</td><td>Open Harley's Custom Orders as a User, then as a Manager.</td><td>A User sees Orders &gt; All Orders and Customers. A Manager also sees To Approve, Payments, Catalogue, Reporting and Configuration.</td></tr>
+        <tr><td>D2</td><td>Open an order's <b>Payments</b> tab.</td><td>Suggested Price, Items Total (only when it differs from the suggested price), Order Discount (editable), Order Value (read-only, with its badge), Received, Due, Expenses (only when there are any), Pay To and GSTIN. There is no Advance Asked.</td></tr>
+        <tr><td>D3</td><td>Open the <b>Items</b> tab.</td><td>Item, Quantity, Kg, Sug Price, Price, Customisation, Notes and Photos. There is no discount per item.</td></tr>
+        <tr><td>D4</td><td>Look at the top of the order.</td><td>The Payment block shows Order Value, Due and the payment badge. The button at the top right shows the payment status with "to check" and "to verify" counts.</td></tr>
+        <tr><td>D5</td><td>Open Configuration &gt; Settings.</td><td>Ordering Page Link, Website Portal Token with <b>Generate</b>, Default Kitchen Number beside the company's Kitchen Number, and Customer Help Number. There are no price change numbers.</td></tr>
+        <tr><td>D6</td><td>As the User of one outlet, list the orders.</td><td>Only orders taken at or made for their outlets, or created by them. A Manager sees all.</td></tr>
+        <tr><td>D7</td><td>As a User who is not a manager, open an order.</td><td>Approve, Ready, Request Changes, Reject, Confirm Price, Change Price, Cancel and Back to Draft are not shown.</td></tr>
+        <tr><td>D8</td><td>As that User, type a <b>Price</b> on an item or an <b>Order Discount</b>.</td><td>Today the edit is saved, a confirmed price is opened again and the history says so. Whether these two fields should be for managers only is an open item in the Developer Guide: record what happens.</td></tr>
+        <tr><td>D9</td><td>Print &gt; <b>Order Sheet</b>.</td><td>One sheet with the day, the outlets, the customer, the items with customisation and photos, and what is received of the order value. No price per item.</td></tr>
+        <tr><td>D10</td><td>Switch All Orders between its views and try the filters.</td><td>Board by status, list, calendar by day and analysis all open. The filters Awaiting Approval, Ready at Outlet, Money Due, Payments To Check, Payments To Verify, Pickup Today and Overdue list the right orders.</td></tr>
+        <tr><td>D11</td><td>Press <b>WhatsApp</b> and <b>Customer Page</b> on a placed order.</td><td>WhatsApp opens the customer's chat with the message typed in and sends nothing by itself. The Customer Message tab has the same text. Customer Page opens the order's page.</td></tr>
+        <tr><td>D12</td><td>Place two orders with the same mobile number, then open Customers.</td><td>One customer record with both orders, their value and the money due.</td></tr>
+        <tr><td>D13</td><td>In Catalogue &gt; Sections press <b>Pull Products</b>. Then make an item inactive.</td><td>"(N) products added, inactive: check their names and photos, then make them active." or "Every product is already in the catalogue." An inactive item is on neither the app nor the website.</td></tr>
+        <tr><td>D14</td><td>In Configuration &gt; Payment Accounts press <b>Pull from Accounting</b>.</td><td>"(N) accounts pulled from Accounting." or "Nothing new in Accounting." An order's Pay To is the account of its To outlet's GST company.</td></tr>
+        <tr><td>D15</td><td>At an outlet of one GST company take an order to be picked up at an outlet of another.</td><td>The order belongs to the To outlet's company and its Pay To is that company's account. Both outlets' phones list it.</td></tr>
+        <tr><td>D16</td><td>In the Calendar save a Closed entry without a date, and an entry whose To is before its From.</td><td>"A closed entry needs its date." and "The To date can't be before the From date."</td></tr>
+        <tr><td>D17</td><td>Open a Central site, a cloud kitchen and an outlet under Inventory &gt; Configuration &gt; Warehouses.</td><td><b>Takes Customer Pickups</b> is ticked only on the outlet.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="messages">
+    <h2>14. Emails and messages</h2>
+    <p>Use an order with your own email. Read the emails in your inbox or in the order's history.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>E1</td><td>Take a pickup order from placed to picked up.</td><td>An email when it is received, when the price is confirmed, when it is approved and when it is ready. None when it is picked up. Each subject reads "Harley's order (number): (status)".</td></tr>
+        <tr><td>E2</td><td>Read the price email of a custom order and of a bulk order.</td><td>It states the order value. Custom: pay "the full amount". Bulk: pay "an advance of at least ₹…", half the value.</td></tr>
+        <tr><td>E3</td><td>Read the other emails.</td><td>They carry the day, the outlet or address, the items, the link to the order's page and the help number. They carry no price.</td></tr>
+        <tr><td>E4</td><td>Take a delivery order to delivered. Reject one order and cancel another.</td><td>An email when it is on its way, none when it is delivered. One email each for the rejected and the cancelled order.</td></tr>
+        <tr><td>E5</td><td>As a manager change the day, the time, the To outlet or the address of an open order.</td><td>"We have updated your order. Here are the latest details."</td></tr>
+        <tr><td>E6</td><td>Place an order without an email.</td><td>Nothing is sent and nothing fails.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="api">
+    <h2>15. Checks for developers</h2>
+    <p>With a device token against <code>/harleys/mobile/v1</code>, or in a browser's network tools. Most of these are also asserted by the automated tests.</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>A1</td><td><code>POST /orders</code> with a <code>value</code> on a line and a <code>discount_amount</code>.</td><td>Both are ignored. The order keeps Odoo's prices and a discount of 0.</td></tr>
+        <tr><td>A2</td><td><code>POST /orders/&lt;id&gt;/price</code> with prices in the body.</td><td>The body is ignored. The price is confirmed as Odoo works it out.</td></tr>
+        <tr><td>A3</td><td><code>POST /orders/&lt;id&gt;/price</code> before the kitchen check, with an unpriced item, and after a payment.</td><td>409 each time: "Check with the kitchen first that (order) can be made, then confirm the price.", "(item) has no price yet: call for a price change.", "The price is locked once a payment is taken. Ask a Custom Orders Manager to change it in Odoo."</td></tr>
+        <tr><td>A4</td><td><code>POST /orders/&lt;id&gt;/payment</code> before the price is confirmed, then below the minimum.</td><td>409: "Confirm the price with the customer before taking a payment." Then "A custom order is paid in full: take ₹…" or "A bulk order needs at least half its value first: take at least ₹…"</td></tr>
+        <tr><td>A5</td><td><code>POST /orders/&lt;id&gt;/approve</code> without a kitchen check.</td><td>409: "Check with the kitchen that the order can be made first."</td></tr>
+        <tr><td>A6</td><td><code>GET /orders/&lt;id&gt;</code> with the id of another outlet's order.</td><td>404: "This order is not available on this device."</td></tr>
+        <tr><td>A7</td><td>The chef's token on <code>/orders</code>, and an outlet's token on <code>/kitchen/orders</code>.</td><td>403 both times. The second says "This phone isn't set up for a chef."</td></tr>
+        <tr><td>A8</td><td>Any changing route with no employee signed in on the phone.</td><td>403: "Pick your name and sign in first."</td></tr>
+        <tr><td>A9</td><td>Send the same <code>client_uuid</code> again after the order was placed. Then <code>POST /orders</code> with that order's <code>id</code>.</td><td>The first answers the same order, unchanged. The second answers 409: "(order) was already sent and can't be changed here."</td></tr>
+        <tr><td>A10</td><td><code>POST /orders/&lt;id&gt;/cancel</code> on an approved order.</td><td>409: "Ask a manager to cancel an approved order."</td></tr>
+        <tr><td>A11</td><td><code>POST /kitchen/orders/&lt;id&gt;/ready</code> on an order that is not approved.</td><td>409: "(order) is Awaiting Approval."</td></tr>
+        <tr><td>A12</td><td><code>GET /customorders/api/order/&lt;token&gt;</code> for a closed order, and its <code>/qr</code>.</td><td>The first answers only the name, the state, <code>closed: true</code> and the help number. The second answers 404.</td></tr>
+        <tr><td>A13</td><td><code>GET /customorders/api/catalog</code>.</td><td>No price in the answer and no Props section.</td></tr>
+        <tr><td>A14</td><td>Any <code>/harleys/custom/v1/web</code> route without <code>X-Portal-Token</code>, or with a wrong one.</td><td>403: "Not allowed."</td></tr>
+        <tr><td>A15</td><td><code>curl --path-as-is</code> on <code>/customorders/../../__manifest__.py</code>.</td><td>Not found. Nothing outside the site folder is served.</td></tr>
+        <tr><td>A16</td><td>Raise <b>Minimum App Version</b> in Settings above the app's version.</td><td>Every call answers 503 with <code>update_required</code> and the app shows only its update screen. Set it back afterwards.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="alongside">
+    <h2>16. Shipped alongside: MR Ack columns</h2>
+    <p>In <code>harleys_mobile_challan</code>, released with these changes (TKT-1329).</p>
+    <table>
+      <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
+      <tbody>
+        <tr><td>X1</td><td>Open the MR Ack list under Manufacturing.</td><td>The acknowledgements are in two short columns, <b>W: Store</b> and <b>P: Production</b>, each with the employee's name. The long combined text is gone.</td></tr>
+        <tr><td>X2</td><td>Open one MR Ack.</td><td>The form shows the same two fields with the same labels.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="signoff">
+    <h2>17. Sign-off</h2>
+    <p>A release moves on only when every line holds for the environment it is leaving.</p>
+    <table>
+      <thead><tr><th>Check</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td>Automated tests pass</td><td>Section 3: 19 and 7 tests, no failure, no error.</td></tr>
+        <tr><td>Odoo is on the version tested</td><td>Apps: <code>harleys_custom</code> 19.0.1.26.0 or later.</td></tr>
+        <tr><td>The app is on the version tested</td><td>5.5.8 (build 22) or later, pointing at this environment.</td></tr>
+        <tr><td>Recent changes pass</td><td>Every check listed in section 4.</td></tr>
+        <tr><td>One full order of each kind</td><td>A custom pickup order and a bulk delivery order, from the first item to handed over, with their payments verified in Odoo.</td></tr>
+        <tr><td>One website order</td><td>Placed online, approved on the app, paid from the customer's page.</td></tr>
+        <tr><td>Open items are known</td><td>Read "Known limitations / open items" in the <a href="developer-guide.html">Developer Guide</a>. D8 is one of them.</td></tr>
+        <tr><td>Odoo goes first</td><td>The module is upgraded on the next environment before its app build is handed out.</td></tr>
+        <tr><td>The production download</td><td>Built with <code>SERVER_URL=https://harleys.odoo.com</code>. A test build is never published as the production app.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    Testing points — Harleys Odoo 19 Enterprise. For how each step is done, see the <a href="user-guide.html">User Guide</a>. For how it is built, see the <a href="developer-guide.html">Developer Guide</a>.
+  </footer>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>

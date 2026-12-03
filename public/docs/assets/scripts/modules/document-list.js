@@ -16,6 +16,7 @@ function renderDocumentList(container, documents) {
       '<div class="doc-item__links">' +
         (doc.userGuide ? '<a class="doc-link" href="' + escapeHtml(doc.userGuide) + '">User Guide</a>' : '') +
         (doc.developerGuide ? '<a class="doc-link doc-link--dev" href="' + escapeHtml(doc.developerGuide) + '">Developer Guide</a>' : '') +
+        (doc.testingGuide ? '<a class="doc-link doc-link--test" href="' + escapeHtml(doc.testingGuide) + '">Testing Points</a>' : '') +
       '</div>';
     container.appendChild(item);
   });

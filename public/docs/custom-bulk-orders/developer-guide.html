@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Custom &amp; Bulk Orders — Implementation Reference</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">Implementation Reference — Harleys Odoo 19 Enterprise</p>
+    <h1>Custom &amp; Bulk Orders</h1>
+    <p class="dek">How customers' custom and bulk orders are recorded in <code>harleys_custom</code>, taken on the Flutter app through the device-token API or on the static site Odoo serves at <code>/customorders</code>, priced only in Odoo, paid against a minimum-payment rule and followed to handover, without touching stock, sales or accounting.</p>
+    <div class="meta">
+      <span><b>Module</b> harleys_custom 19.0.1.26.0 (depends on mail, stock, harleys_mobile_challan)</span>
+      <span><b>Status</b> On branch <code>dev</code>. App side in harleys_mobile 5.5.8 (build 22)</span>
+      <span><b>Scope</b> harleys.custom.order / .order.line / .payment / .account / .customer / .section / .option / .item / .choice / .calendar / .chef, harleys.pincode</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#problem">The problem, and the one rule</a></li>
+      <li><a href="#architecture">Architecture: one module, three clients</a></li>
+      <li><a href="#model">Data model</a></li>
+      <li><a href="#lifecycle">Order lifecycle</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#payments">Payments</a></li>
+      <li><a href="#kitchen">Kitchen check and chefs</a></li>
+      <li><a href="#api-app">Device API (the app)</a></li>
+      <li><a href="#api-web">The website and its API</a></li>
+      <li><a href="#catalogue">Catalogue, calendar and lookups</a></li>
+      <li><a href="#security">Security</a></li>
+      <li><a href="#comms">Customer emails and WhatsApp</a></li>
+      <li><a href="#app">The Flutter app</a></li>
+      <li><a href="#files">Module reference</a></li>
+      <li><a href="#config">Settings and parameters</a></li>
+      <li><a href="#tests">Tests</a></li>
+      <li><a href="#release">Build and release</a></li>
+      <li><a href="#changes">Recent changes</a></li>
+      <li><a href="#decisions">Design decisions</a></li>
+      <li><a href="#limitations">Known limitations / open items</a></li>
+    </ol>
+  </nav>
+
+  <section id="problem">
+    <h2>1. The problem, and the one rule</h2>
+    <p>Outlets take orders for custom cakes and bulk quantities over the counter, on the phone and on WhatsApp. Before this module there was no shared record of what was promised, to whom, for which day, at what price and with how much paid. The kitchen heard about an order by phone, and the corporate team had no way to verify the money.</p>
+    <p>The module gives every such order one record that the outlet, the kitchen, the corporate team and the customer all follow.</p>
+    <div class="callout">
+      <b>The one rule: records only</b>
+      An order, its prices and its payments are records. Approving an order creates nothing: no sale order, no stock move, no manufacturing order, no journal entry. Staff still make the sales order or indent by hand and may note it in <code>odoo_reference</code>. Keep new work consistent with this.
+    </div>
+  </section>
+
+  <section id="architecture">
+    <h2>2. Architecture: one module, three clients</h2>
+    <pre><code>Outlet phone / kitchen phone        Customer's browser                Odoo users
+(Flutter: harleys_mobile)           (static Next.js build)            (Custom Orders User / Manager)
+        |                                    |                                 |
+/harleys/mobile/v1/orders...        /customorders       (pages)        views, chatter, reports
+/harleys/mobile/v1/kitchen/...      /customorders/api   (JSON, public)
+device token (harleys_mobile_challan)
+        |                                    |                                 |
+        +------------------------------------+---------------------------------+
+                                             |
+                       harleys_custom models (controllers/api.py, models/*)
+                       records only: no stock, sale or account moves</code></pre>
+    <table>
+      <thead><tr><th>Repository</th><th>Branch</th><th>What it holds</th></tr></thead>
+      <tbody>
+        <tr><td><code>odoo_harleys-dev</code></td><td><code>dev</code></td><td>The module <code>harleys_custom</code>, including the built site under <code>static/site</code>. It extends <code>harleys_mobile_challan</code>, which owns the device token, the app's setup and the <code>api_route</code> decorator.</td></tr>
+        <tr><td><code>harleys_mobile</code></td><td><code>main</code></td><td>The Flutter app: the Orders tab, the order form, the Kitchen tab and the payment sheets.</td></tr>
+        <tr><td><code>harleys_custom_orders</code></td><td><code>odoo-static</code></td><td>The Next.js source of the ordering site. <code>npm run build:odoo</code> exports it into <code>harleys_custom/static/site</code>.</td></tr>
+        <tr><td><code>harleydev</code></td><td><code>main</code></td><td>The portal: the app's web build at <code>/app</code>, the production APK download and this documentation.</td></tr>
+      </tbody>
+    </table>
+    <p>The app and the website send the same order payload. Both go through <code>HarleysCustomOrder._write_payload()</code>, so the validation and the outlet and company logic live in one place. Nothing enforces API compatibility between the app and the module: when a route or a payload key changes, check both sides.</p>
+  </section>
+
+  <section id="model">
+    <h2>3. Data model</h2>
+    <table>
+      <thead><tr><th>Model</th><th>Purpose</th><th>Notable fields</th></tr></thead>
+      <tbody>
+        <tr><td><code>harleys.custom.order</code></td><td>The order. Inherits <code>mail.thread</code> and <code>mail.activity.mixin</code>. Number from sequence <code>harleys.custom.order</code> (<code>CO/%(year)s/</code>, 5 digits).</td><td><code>state</code>, <code>order_type</code> (custom / bulk), <code>channel</code> (app / web / backend), <code>fulfilment</code> (pickup / delivery), <code>warehouse_id</code> (From Outlet), <code>pickup_warehouse_id</code> (To Outlet), <code>company_id</code> (the To outlet's GST company), customer fields, <code>expected_date</code>, pricing and payment fields (§5, §6), <code>kitchen_ok_by_id</code> / <code>kitchen_ok_at</code>, the stamps (<code>submitted_at</code> ... <code>delivered_at</code>), <code>client_uuid</code>, <code>track_code</code>, <code>access_token</code>, <code>client_ip</code></td></tr>
+        <tr><td><code>harleys.custom.order.line</code></td><td>An item of the order.</td><td><code>item_id</code>, <code>product_tmpl_id</code>, <code>product_id</code> (the exact variant), <code>custom_name</code>, <code>section_id</code>, <code>qty</code>, <code>kg</code>, <code>amount</code> (Sug Price), <code>price_note</code> (Working), <code>value</code> (Price), <code>subtotal</code>, <code>option_values</code> (JSON), <code>options_text</code>, <code>photo_ids</code></td></tr>
+        <tr><td><code>harleys.custom.payment</code></td><td>Money on an order: what the customer paid and what an outlet spent.</td><td><code>kind</code> (advance / balance / expense), <code>state</code> (to_check / confirmed / rejected), <code>amount</code>, <code>mode</code>, <code>reference</code>, <code>by_customer</code>, <code>proof_ids</code>, <code>receipt_ids</code>, <code>checked_by_id</code>, <code>verified</code>, <code>verified_by_id</code>, <code>warehouse_id</code>, <code>reimbursed</code></td></tr>
+        <tr><td><code>harleys.custom.account</code></td><td>Where customers pay: one or more accounts per GST company.</td><td><code>company_id</code>, <code>bank_account_id</code>, <code>holder</code>, <code>bank_name</code>, <code>account_number</code>, <code>ifsc</code>, <code>upi_id</code>, <code>qr_image</code>, <code>sequence</code></td></tr>
+        <tr><td><code>harleys.custom.customer</code></td><td>One per mobile number (<code>UNIQUE(phone)</code>), kept apart from <code>res.partner</code>. Made or updated by <code>_for_order()</code> on every save.</td><td>latest contact and address, <code>consent</code>, <code>order_count</code>, <code>order_value</code>, <code>order_due</code>, <code>last_order</code></td></tr>
+        <tr><td><code>harleys.custom.section</code> / <code>harleys.custom.option</code></td><td>A catalogue section and the customisation questions asked for its items.</td><td><code>order_type</code>, <code>categ_ids</code>, <code>lead_hours</code>, <code>price_per_kg</code>, <code>props</code>; option <code>key</code>, <code>option_type</code>, <code>choices</code>, <code>choice_kind</code>, <code>unit</code>, <code>required</code></td></tr>
+        <tr><td><code>harleys.custom.item</code> / <code>harleys.custom.choice</code></td><td>A product as customers see it, and the shapes, flavours and colours it offers. The product master is never changed.</td><td><code>name</code>, <code>image</code>, <code>min_qty</code>, <code>qty_step</code>, <code>price_by</code> (piece / kg), <code>price_unit</code>, <code>lead_hours</code>, <code>choice_ids</code></td></tr>
+        <tr><td><code>harleys.custom.calendar</code></td><td>Time slots, occasions and closed days offered on the app and the site.</td><td><code>kind</code> (slot / occasion / closed), <code>date_from</code>, <code>date_to</code>, <code>hour_from</code>, <code>hour_to</code></td></tr>
+        <tr><td><code>harleys.custom.chef</code></td><td>A chef and the kitchens whose phone they set up.</td><td><code>employee_id</code>, <code>warehouse_ids</code></td></tr>
+        <tr><td><code>harleys.pincode</code></td><td>A cache of what public APIs say about a pincode, so each is asked once.</td><td><code>areas</code>, <code>city</code>, <code>district</code>, <code>state_name</code>, <code>latitude</code>, <code>longitude</code>, <code>located</code></td></tr>
+        <tr><td><code>harleys.custom.web.hit</code></td><td>Counted requests of the site that have an hourly limit, shared by all workers. Cleared by autovacuum after a day.</td><td><code>ip</code>, <code>kind</code>, <code>at</code></td></tr>
+      </tbody>
+    </table>
+    <p>Extensions of other models: <code>stock.warehouse.custom_pickup</code> (computed, searchable), <code>res.company.custom_kitchen_phone</code>, the settings fields on <code>res.config.settings</code>, and the chef hooks on <code>stock.warehouse</code>, <code>harleys.app.employee</code> and <code>harleys.mobile.device</code> (§7).</p>
+  </section>
+
+  <section id="lifecycle">
+    <h2>4. Order lifecycle</h2>
+    <p>States, in <code>STATES</code>: <code>draft</code>, <code>submitted</code> (Awaiting Approval), <code>approved</code>, <code>in_production</code> (legacy), <code>ready</code>, <code>out_for_delivery</code>, <code>picked_up</code>, <code>delivered</code>, <code>rejected</code>, <code>cancelled</code>. Every transition goes through <code>_move(state, allowed)</code>, which checks the current state, writes the state and its stamp from <code>STAMPS</code>, and emails the customer.</p>
+    <table>
+      <thead><tr><th>Method</th><th>Transition</th><th>Who</th><th>Guards</th></tr></thead>
+      <tbody>
+        <tr><td><code>action_submit()</code></td><td>draft &rarr; submitted</td><td>Any user, the app, the site</td><td><code>_check_complete()</code>: customer name, phone, expected date, an item, and the address for a delivery. Links the customer record.</td></tr>
+        <tr><td><code>_approve(user)</code></td><td>submitted &rarr; approved</td><td>Manager (<code>action_approve</code>) or the employee on the app (<code>/approve</code>)</td><td>Complete (now including the To outlet), <code>price_confirmed</code>, and <code>amount_received &gt;= _min_payment()</code>. The app route also requires <code>kitchen_ok_at</code>.</td></tr>
+        <tr><td><code>action_request_changes()</code></td><td>submitted / approved &rarr; draft</td><td>Manager</td><td><code>manager_note</code> is required. The app shows the order as Changes requested.</td></tr>
+        <tr><td><code>action_reject()</code></td><td>submitted / approved &rarr; rejected</td><td>Manager</td><td><code>manager_note</code> is required.</td></tr>
+        <tr><td><code>action_ready()</code></td><td>approved / in_production &rarr; ready</td><td>Manager, or the chef through <code>/kitchen/orders/&lt;id&gt;/ready</code></td><td>None beyond the state.</td></tr>
+        <tr><td><code>action_picked_up()</code></td><td>ready &rarr; picked_up</td><td>Any user, the app</td><td>Pickup orders only, and <code>amount_due</code> must be 0.</td></tr>
+        <tr><td><code>action_out_for_delivery()</code>, <code>action_delivered()</code></td><td>ready &rarr; out_for_delivery &rarr; delivered</td><td>Any user, the app</td><td>Delivery orders only. No payment guard.</td></tr>
+        <tr><td><code>action_cancel()</code></td><td>draft or open &rarr; cancelled</td><td>Manager button. The app: only draft or submitted.</td><td>The app route answers "Ask a manager to cancel an approved order." past submitted.</td></tr>
+        <tr><td><code>action_draft()</code></td><td>rejected / cancelled &rarr; draft</td><td>Manager button</td><td>None beyond the state.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>Timeline:</b> <code>STEPS</code> gives the steps shown per fulfilment: pickup is submitted, approved, ready, picked_up; delivery is submitted, approved, ready, out_for_delivery, delivered. <code>in_production</code> is no longer a step and exists only on older orders.</li>
+      <li><b>Open and closed:</b> <code>OPEN</code> is submitted to out_for_delivery. <code>CLOSED</code> is picked_up, delivered, rejected, cancelled: a closed order is not found by the site's lookup and its tracking page shows only that it is complete.</li>
+      <li><b>Deleting:</b> only draft or cancelled orders (<code>_unlink_only_draft_or_cancelled</code>).</li>
+      <li><b>Customer-facing edits:</b> <code>write()</code> emails the customer when any of <code>CUSTOMER_FIELDS</code> (fulfilment, To outlet, expected date, time, address) changes on an open order.</li>
+      <li><b>App payload on a sent order:</b> <code>_write_payload()</code> refuses anything but a draft ("was already sent and can't be changed here").</li>
+    </ul>
+  </section>
+
+  <section id="pricing">
+    <h2>5. Pricing</h2>
+    <p>Prices and discounts are set only in Odoo. The app and the site can read them, never write them: <code>_write_payload()</code> ignores any <code>value</code> or <code>discount_amount</code> in the payload.</p>
+    <h3>On the line</h3>
+    <table>
+      <thead><tr><th>Field</th><th>Label</th><th>How it is set</th></tr></thead>
+      <tbody>
+        <tr><td><code>kg</code></td><td>Kg</td><td>Stored compute, editable: the weight option (a value such as <code>1.5 kg</code>), else the variant's size from its name, times <code>qty</code>. Recomputed when the quantity, the size or the options change.</td></tr>
+        <tr><td><code>amount</code>, <code>price_note</code></td><td>Sug Price, Working</td><td><code>_compute_amount()</code>. By the piece: <code>qty × item.price_unit</code>, working <code>200 × ₹60</code>. Otherwise <code>kg × rate</code>, where the rate is the item's price per kg, else the section's <code>price_per_kg</code>, working <code>2 × 1.5 kg = 3 kg × ₹2,300</code>.</td></tr>
+        <tr><td><code>value</code></td><td>Price</td><td>Typed by a user in Odoo. Empty means the suggested price stands.</td></tr>
+        <tr><td><code>subtotal</code></td><td>Order Value (line)</td><td><code>value or amount</code>.</td></tr>
+      </tbody>
+    </table>
+    <p><code>_compute_amount()</code> depends on <code>item_id</code> but deliberately not on the item's price, so changing a catalogue price leaves orders already placed as they were.</p>
+    <h3>On the order</h3>
+    <pre><code>suggested_total = sum(line.amount)                      # "Suggested Price"
+items_total     = sum(line.subtotal)                    # "Items Total"
+amount_total    = max(items_total - discount_amount, 0) # "Order Value", only while not price_confirmed</code></pre>
+    <p><code>_compute_amount_total()</code> only writes orders whose price is not confirmed, so a confirmed <code>amount_total</code> is frozen. The field is a stored compute declared <code>readonly=False</code>: the views show it read-only, so it is not typed in the interface, but code or an import can still write it. <code>discount_amount</code> is the only discount. The per-item discount field was removed.</p>
+    <h3>Confirming and reopening</h3>
+    <ul>
+      <li><b>On the app:</b> <code>POST /orders/&lt;id&gt;/price</code> calls <code>_price_on_app()</code>, which calls <code>_confirm_price_by(employee, was)</code>. It refuses when the order is draft or submitted and <code>kitchen_ok_at</code> is empty, when <code>_paid()</code> is true (a non-expense, non-rejected payment exists), or when a line has no price (<code>subtotal &lt;= 0</code>). It then recomputes the total, sets <code>price_confirmed</code> and posts who confirmed, the old and new total and each item's price.</li>
+      <li><b>In Odoo:</b> <code>action_confirm_price()</code> is manager-only and calls <code>_confirm_price()</code> directly, with no kitchen gate and no payment lock. This is how a price is changed after money is in.</li>
+      <li><b>Emails:</b> <code>_confirm_price()</code> emails the customer the order value and what to pay: the full amount for a custom order, an advance of at least half for a bulk order.</li>
+      <li><b>Reopening:</b> <code>_reopen_price()</code> posts "reopened the price to change it in Odoo: it was ₹X" and clears <code>price_confirmed</code>. It runs from <code>action_change_price()</code>, from the order's <code>write()</code> when <code>discount_amount</code> changes, and from the line's <code>write()</code> when <code>value</code> is written.</li>
+    </ul>
+    <h3>Autosave and prices set in Odoo</h3>
+    <p>The app saves the draft repeatedly, and each save replaces the order's lines (<code>_write_lines()</code>). To keep a price a manager typed, a new line takes the old line's <code>value</code> when the line at the same position has the same product, variant, custom name, quantity and options. Changing any of those drops the price, on purpose: it was agreed for a different item. Empty options are stored as <code>False</code> and arrive as <code>[]</code>, so both sides are compared with <code>or []</code>.</p>
+    <p><code>POST /orders/quote</code> prices unsaved lines with <code>Line.new()</code> for the Review: it returns each line's suggested amount and working, the payment account and the kitchen number.</p>
+  </section>
+
+  <section id="payments">
+    <h2>6. Payments</h2>
+    <h3>The minimum-payment rule</h3>
+    <pre><code>BULK_ADVANCE = 0.5
+
+_min_payment()  # custom: amount_total; bulk: round(amount_total * 0.5, 2)
+_min_now()      # _min_payment() minus payments that are not expenses and not rejected (to_check counts)
+_due_now()      # max(_min_payment() - amount_received, 0) or amount_due: what the customer is asked for now</code></pre>
+    <p><code>_approve()</code> requires <code>amount_received + 0.005 &gt;= _min_payment()</code>, where <code>amount_received</code> counts confirmed payments only. The earlier <code>advance_asked</code> field no longer exists.</p>
+    <h3>Recording a payment: <code>_add_payment(data, by_customer, outlet, employee)</code></h3>
+    <ul>
+      <li>Refuses an amount of 0 or less, or above 1 crore.</li>
+      <li>A payment (not an expense) needs <code>price_confirmed</code>, and must be at least <code>_min_now()</code>: "A custom order is paid in full" or "A bulk order needs at least half its value first".</li>
+      <li>From the app with <code>confirm</code>, a payment is created <code>confirmed</code> with <code>checked_by_id</code> set to the employee's user and <code>verified = False</code>. From the customer's page it is <code>to_check</code> with <code>by_customer</code>. An expense is always <code>to_check</code> and carries the outlet.</li>
+      <li>Up to 3 photos go to <code>proof_ids</code> as JPEGs of at most 1600 px. A chatter note records who sent or confirmed what.</li>
+    </ul>
+    <h3>States and verification</h3>
+    <table>
+      <thead><tr><th>Method</th><th>Who</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>_confirm_on_app(employee)</code></td><td>The employee signed in on the app</td><td>A <code>to_check</code> payment (not an expense) becomes confirmed, not verified.</td></tr>
+        <tr><td><code>action_confirm()</code></td><td>Manager</td><td>Confirmed and verified in one step.</td></tr>
+        <tr><td><code>action_verify()</code></td><td>Manager</td><td>Marks a confirmed payment as checked against the bank or the cash deposit.</td></tr>
+        <tr><td><code>action_reject()</code></td><td>Manager</td><td>Rejected. For one an outlet had confirmed, the order's history names who confirmed it. The order's received amount drops.</td></tr>
+      </tbody>
+    </table>
+    <p><code>_compute_payment()</code> derives <code>amount_received</code> (confirmed, not expenses), <code>amount_due</code>, <code>expense_total</code>, <code>payment_state</code> (not_paid / partial / paid), <code>payment_to_check</code> and <code>payment_to_verify</code>.</p>
+    <h3>Accounts and the QR</h3>
+    <ul>
+      <li><code>payment_account_id</code> follows the To outlet's company: the first <code>harleys.custom.account</code> of that company by sequence (<code>_for_company()</code>).</li>
+      <li><b>QR on the app:</b> <code>GET /orders/qr?amount=&amp;warehouse_id=&amp;note=</code> answers a UPI QR generated for that amount with <code>ir.actions.report.barcode('QR', account._upi_link(amount, note))</code>. Without an amount it answers the account's own <code>qr_image</code>. With neither a UPI ID nor an image it answers 404.</li>
+      <li><b>QR on the site:</b> <code>/order/&lt;token&gt;/qr</code> answers only once the price is confirmed: the account's own <code>qr_image</code> if there is one, else a UPI QR for <code>_due_now()</code>.</li>
+      <li><code>_payment_data(order, public)</code> decides what each side sees. Staff always get the account and the totals. The customer gets the total, the due amounts and the account only once <code>price_confirmed</code>. Staff additionally get <code>to_verify</code>, <code>min_now</code>, <code>can_approve</code>, <code>expenses</code>, <code>suggested</code>, <code>discount_amount</code> and <code>warehouse_id</code>. Expenses are never sent to the customer.</li>
+    </ul>
+  </section>
+
+  <section id="kitchen">
+    <h2>7. Kitchen check and chefs</h2>
+    <p><code>_kitchen_ok(employee, chef=False)</code> stamps <code>kitchen_ok_by_id</code> and <code>kitchen_ok_at</code> once and posts who said so. It is called by the outlet (<code>POST /orders/&lt;id&gt;/kitchen</code>, or <code>kitchen_checked</code> with a submit) and by the chef (<code>POST /kitchen/orders/&lt;id&gt;/can_make</code>).</p>
+    <p>A chef is a <code>harleys.custom.chef</code> record: an employee and one or more kitchens. A kitchen cannot be an outlet that takes pickups (<code>_check_kitchens</code>), because the phones of that warehouse would lose their outlet screens. The model plugs into <code>harleys_mobile_challan</code>:</p>
+    <table>
+      <thead><tr><th>Hook</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>stock.warehouse._app_central()</code></td><td>Adds the chefs' kitchens to the warehouses offered at setup.</td></tr>
+        <tr><td><code>stock.warehouse._app_role()</code></td><td>A kitchen answers <code>'production'</code>, so its phone is set up like a Central Production's: one employee's phone.</td></tr>
+        <tr><td><code>harleys.app.employee._setup_sections()</code></td><td>A chef who is not also an ACK employee there sets the phone up without a section.</td></tr>
+        <tr><td><code>harleys.mobile.device._warehouse_logins()</code>, <code>_chef()</code></td><td>The chef's login is accepted at the kitchen, and the device knows its chef.</td></tr>
+        <tr><td><code>CustomOrderApi._config()</code></td><td>Sends <code>kitchen: true</code>. For a chef who is only a chef there, it also turns the Production and Materials tabs off.</td></tr>
+      </tbody>
+    </table>
+    <p><code>_kitchen_domain()</code> scopes the chef to orders whose To outlet belongs to the kitchen's GST company: placed, approved and in production, plus a draft once it has items and a date, plus orders made ready in the last <code>KITCHEN_DONE_DAYS</code> (7), whatever happened to them since. <code>_kitchen_data()</code> never includes prices, payments or the customer's contact. The chef's <b>Ready</b> calls <code>_move()</code> directly, because <code>action_ready()</code> is manager-only.</p>
+  </section>
+
+  <section id="api-app">
+    <h2>8. Device API (the app)</h2>
+    <p>All routes are under <code>/harleys/mobile/v1</code> and use <code>api_route</code> from <code>harleys_mobile_challan</code>: device-token authentication (<code>auth='harleys_device'</code>), a refusal for apps older than the minimum version (<code>X-App-Version</code>), and JSON errors as <code>{"error": message}</code> with status 409 for a <code>UserError</code>, 404 for a <code>MissingError</code> and 403 for an access error. A route marked <i>central</i> also answers a kitchen or Central Production phone.</p>
+    <p><code>_orders()</code> returns the device's domain: orders whose From or To outlet is the device's warehouse. Within that domain orders are read and written as superuser, because an order belongs to its To outlet's GST company, which the taking outlet's login may not have.</p>
+    <ul>
+      <li><b>Orders tab on or off:</b> <code>_orders_enabled()</code> is true when the device's warehouse has no app role (it is not a kitchen or a Central Production) and the device's login is a Custom Orders User. Otherwise every <code>/orders</code> route answers 403.</li>
+      <li><b>Who is acting:</b> every route that changes something calls <code>_acting_employee()</code>, which needs an employee signed in on the phone ("Pick your name and sign in first.").</li>
+      <li><b>All or nothing:</b> a <code>UserError</code> rolls the whole call back. A <code>POST /orders</code> with <code>submit</code> and <code>confirm_price</code> that is refused on the price leaves the draft as it was before the call.</li>
+    </ul>
+    <table>
+      <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /orders/catalog</code></td><td>Sections with their options and products, and the calendar.</td></tr>
+        <tr><td><code>GET /orders/image/&lt;product_id&gt;/&lt;size&gt;</code> (central), <code>/orders/banner/&lt;section_id&gt;</code>, <code>/orders/photo/&lt;photo_id&gt;</code> (central)</td><td>Product photo (256, 512 or 1024), section banner, and a reference photo of an order the device can see.</td></tr>
+        <tr><td><code>GET /orders/pincode/&lt;pincode&gt;</code>, <code>/orders/outlets?pincode=</code>, <code>/orders/customer?phone=</code></td><td>Address lookup with the suggested outlet, the pickup outlets nearest first, and a returning customer's details.</td></tr>
+        <tr><td><code>GET /orders?state=&amp;q=&amp;offset=&amp;limit=&amp;sort=</code></td><td>The outlet's orders, newest created first. <code>sort=recent</code> orders by last change, for the app's update check. At most 100 per page.</td></tr>
+        <tr><td><code>POST /orders/quote</code></td><td>Suggested amounts and workings for unsaved lines, the payment account and the kitchen number.</td></tr>
+        <tr><td><code>GET /orders/qr</code></td><td>A UPI QR (PNG) for an amount, or the account's own QR.</td></tr>
+        <tr><td><code>GET /orders/&lt;id&gt;</code></td><td>One order with its lines, payment data, timeline and kitchen check.</td></tr>
+        <tr><td><code>POST /orders</code></td><td>Creates or updates a draft, found by <code>id</code>, else by <code>client_uuid</code>. With <code>submit</code> it is sent, then <code>kitchen_checked</code> and <code>confirm_price</code> are applied in that order.</td></tr>
+        <tr><td><code>POST /orders/&lt;id&gt;/kitchen</code></td><td>The outlet's kitchen check, before approval only.</td></tr>
+        <tr><td><code>POST /orders/&lt;id&gt;/price</code></td><td>Confirms the price as Odoo works it out. The body is ignored.</td></tr>
+        <tr><td><code>POST /orders/&lt;id&gt;/payment</code></td><td>A payment or an expense. <code>confirm: true</code> confirms a payment in the employee's name.</td></tr>
+        <tr><td><code>POST /orders/&lt;id&gt;/payment/&lt;pid&gt;/confirm</code></td><td>Confirms a payment that is to check.</td></tr>
+        <tr><td><code>POST /orders/&lt;id&gt;/approve</code></td><td>Approves in the employee's name. Needs the kitchen check, the confirmed price and the minimum payment.</td></tr>
+        <tr><td><code>POST /orders/&lt;id&gt;/picked_up | out_for_delivery | delivered | cancel</code></td><td>The outlet's handover steps and a cancel before approval.</td></tr>
+        <tr><td><code>GET /kitchen/orders?tab=&amp;q=</code>, <code>GET /kitchen/orders/&lt;id&gt;</code>, <code>POST /kitchen/orders/&lt;id&gt;/can_make | ready</code> (all central)</td><td>The chef's lists, one order, and the two chef actions.</td></tr>
+      </tbody>
+    </table>
+    <p>The order payload sent to <code>POST /orders</code>, and by the site to <code>POST /customorders/api/order</code>:</p>
+    <pre><code>{
+  "client_uuid": "9f2c...",            // idempotency: a resend updates the same draft
+  "order_type": "custom",              // or "bulk"
+  "fulfilment": "pickup",              // or "delivery"
+  "customer": {"name": "...", "phone": "98450 12345", "email": "", "pincode": "500032",
+               "area": "", "city": "", "state": "", "address": "", "landmark": ""},
+  "consent": true,
+  "expected_date": "2026-12-24", "expected_time": "4 – 8 pm", "occasion": "Birthday",
+  "pickup_warehouse_id": 82, "map_url": "", "notes": "",
+  "lines": [{
+    "product_id": 1234,                // product.template; or "custom_name" for a new item
+    "variant_id": 5678, "item_id": 91, "section_id": 1, "qty": 1,
+    "options": {"weight": 1.5, "flavour": "Lotus Biscoff"},
+    "notes": "", "photos": ["&lt;base64&gt;"], "keep_photo_ids": [42]
+  }],
+  "submit": true, "kitchen_checked": true, "confirm_price": true   // the app only
+}</code></pre>
+  </section>
+
+  <section id="api-web">
+    <h2>9. The website and its API</h2>
+    <h3>Serving the site: <code>controllers/site.py</code></h3>
+    <p>The site is the static export of <code>harleys_custom_orders</code>, copied into <code>static/site</code> and served at <code>/customorders</code> by one public route. The route resolves the path inside the site folder and refuses anything outside it, redirects a page to its trailing-slash form, serves the single page <code>order/_/index.html</code> for every <code>/order/&lt;token&gt;/</code>, sends HTML with <code>Cache-Control: no-cache</code> and the hashed <code>_next/static</code> files as immutable, and answers the site's own 404 page.</p>
+    <h3>API: <code>web_route</code></h3>
+    <p>Each route answers at <code>/customorders/api</code> (the browser, same origin, open to anyone) and at <code>/harleys/custom/v1/web</code> (the first, Vercel-hosted site's server, which must send <code>X-Portal-Token</code>, compared with <code>hmac.compare_digest</code>). Refusals answer <code>{"error": kind, "message": text}</code> with 409 (refused), 404 (not found) or 429 (too many). A lookup without a valid captcha answers 400.</p>
+    <table>
+      <thead><tr><th>Route</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /config</code></td><td>The reCAPTCHA site key, empty when there is no captcha.</td></tr>
+        <tr><td><code>GET /catalog</code></td><td>The catalogue without the Props sections, and the customer help number. No prices.</td></tr>
+        <tr><td><code>GET /image/...</code>, <code>/banner/...</code>, <code>/pincode/&lt;pincode&gt;</code>, <code>/outlets?pincode=</code></td><td>As for the app.</td></tr>
+        <tr><td><code>POST /order</code></td><td>Validates with <code>order_problem()</code>, creates the order with <code>channel='web'</code> and submits it. The same <code>client_uuid</code> answers the first order. Returns the order number and its track key.</td></tr>
+        <tr><td><code>POST /track</code></td><td>An open order by its number and the customer's mobile number, both matching.</td></tr>
+        <tr><td><code>GET /order/&lt;token&gt;</code></td><td>The tracking page's data: status, timeline, outlet, first name, masked phone, lines without prices, and the public payment data.</td></tr>
+        <tr><td><code>GET /order/&lt;token&gt;/qr</code></td><td>The payment QR, once the price is confirmed.</td></tr>
+        <tr><td><code>POST /order/&lt;token&gt;/payment</code></td><td>The customer's payment proof: needs a reference or a photo, and at most 5 payments waiting to be checked.</td></tr>
+      </tbody>
+    </table>
+    <h3>Protection</h3>
+    <ul>
+      <li><b>Limits per address:</b> <code>ORDERS_PER_HOUR = 5</code>, counted on <code>client_ip</code>, and <code>LOOKUPS_PER_HOUR = 20</code>, counted in <code>harleys.custom.web.hit</code>.</li>
+      <li><b>Captcha:</b> Google reCAPTCHA v2 on lookups, active when <code>harleys_custom.recaptcha_secret</code> is set. If Google cannot be reached the lookup is refused.</li>
+      <li><b>Tokens:</b> the tracking link ends in <code>_track_key()</code>, the order's number and its 6-character <code>track_code</code>, for example <code>12-k7f3qp</code>. The first links used the 32-character <code>access_token</code>, still accepted.</li>
+      <li><b>Lookup by number:</b> needs the mobile number too, so a number alone shows nothing.</li>
+    </ul>
+  </section>
+
+  <section id="catalogue">
+    <h2>10. Catalogue, calendar and lookups</h2>
+    <ul>
+      <li><b>Sections and options:</b> a section lists the sellable products of its categories. Its options are the questions asked for an item. <code>_clean_options()</code> turns the client's <code>{key: value}</code> into <code>[{key, label, value}]</code>, drops unknown keys, adds the unit and applies <code>max_length</code>.</li>
+      <li><b>Items and choices:</b> <code>action_pull_products()</code> adds a section's products that are not in the catalogue yet, inactive until someone checks the name and photo. A new item is given every shape and colour its section asks for and its own flavour, read from the product name (<code>flavour_of()</code>).</li>
+      <li><b>Install:</b> <code>post_init_hook</code> links the starting sections to product categories by name, pulls their products as active items and pulls the payment accounts from Accounting.</li>
+      <li><b>Calendar:</b> <code>harleys.custom.calendar._api_data()</code> returns the slots, the occasions current today and the closed days from today, inside the catalogue answer.</li>
+      <li><b>Lead time:</b> <code>lead_hint</code> uses the item's <code>lead_hours</code>, else its section's. It is a hint only and never blocks a date.</li>
+      <li><b>Pincode lookups:</b> India Post for the areas, district and state, and OpenStreetMap Nominatim for a map point. Each call has a 4 second timeout and never blocks an order. Results are cached per pincode. A daily cron (<code>_cron_locate_pickup_outlets</code>) looks up the pickup outlets' pincodes.</li>
+      <li><b>Nearest outlet:</b> <code>_nearest_warehouses()</code> ranks the pickup outlets by straight-line distance, then by same district. <code>_suggest_warehouse()</code> takes the first near one.</li>
+      <li><b>Pickup outlets:</b> <code>stock.warehouse.custom_pickup</code> is computed from <code>_pickup_domain()</code>: an app login among the Allowed Users, and a name without "Central ", "Cloud" or " FC".</li>
+    </ul>
+  </section>
+
+  <section id="security">
+    <h2>11. Security</h2>
+    <table>
+      <thead><tr><th>Layer</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td><b>Groups</b></td><td><code>harleys_custom.group_custom_user</code> and <code>group_custom_manager</code> (which implies User). On install only, <code>harleys_mobile_challan.group_mobile_challan_user</code> implies User, so the app's outlet logins can take orders.</td></tr>
+        <tr><td><b>Access rights</b></td><td>Users read, create and write orders and payments, and can delete order lines but not orders or payments. Catalogue, calendar, accounts, customers and chefs are read-only for users. Managers have full rights.</td></tr>
+        <tr><td><b>Record rules</b></td><td>A user sees orders, lines and payments whose From or To outlet has them among its Allowed Users, or that they created. Managers see all. A multi-company rule applies to orders and payments.</td></tr>
+        <tr><td><b>Manager-only methods</b></td><td><code>_check_manager()</code> guards approve, request changes, reject, ready, confirm and change price, and the payment actions.</td></tr>
+        <tr><td><b>System-only fields</b></td><td><code>access_token</code>, <code>track_code</code> and <code>client_ip</code> are restricted to <code>base.group_system</code>.</td></tr>
+        <tr><td><b>Device API</b></td><td>Scoped to the device's outlet by <code>_orders()</code>, and to the kitchen's GST company by <code>_kitchen_domain()</code>. Every mutating route needs an employee signed in (<code>_acting_employee()</code>).</td></tr>
+        <tr><td><b>Public API</b></td><td>No session and no CSRF. Guarded by the payload checks, the hourly limits, the captcha and the unguessable track key.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="comms">
+    <h2>12. Customer emails and WhatsApp</h2>
+    <ul>
+      <li><code>_email_customer(update=None)</code> renders the view <code>harleys_custom.customer_update_email</code> and creates a <code>mail.mail</code> from the order's company, logged on the order as a note. It is skipped when the order has no usable email. The status emails carry the order, the day, the outlet or address, the items without prices, the tracking link and the help number.</li>
+      <li><code>_customer_update()</code> holds the text per status. Draft, picked up and delivered send nothing.</li>
+      <li>The price email comes from <code>_confirm_price()</code> and states the order value.</li>
+      <li><code>whatsapp_message</code> is a computed text with the order, its payment and its tracking link. <code>action_open_whatsapp()</code> opens <code>wa.me</code> with it typed in. Nothing is sent by Odoo: staff press send.</li>
+    </ul>
+  </section>
+
+  <section id="app">
+    <h2>13. The Flutter app</h2>
+    <table>
+      <thead><tr><th>File</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td><code>lib/screens/orders.dart</code></td><td>The Orders list (Active, Ready, Done), <code>OrderOutbox</code> for orders saved without signal, the order page with the three steps and the handover buttons, and <code>PriceSheet</code>.</td></tr>
+        <tr><td><code>lib/screens/order_form.dart</code></td><td>The four-step order form, the autosave, the Review with its three steps and <code>_refreshPrices()</code>.</td></tr>
+        <tr><td><code>lib/screens/kitchen.dart</code></td><td>The chef's Kitchen tab and order page.</td></tr>
+        <tr><td><code>lib/widgets/pricing.dart</code></td><td><code>lineSubtotal</code>, <code>orderTotal</code>, <code>setInOdoo</code>, <code>allPriced</code>, <code>PriceSummary</code>, <code>RefreshPriceButton</code> and <code>PayToCard</code> (QR and account details).</td></tr>
+        <tr><td><code>lib/widgets/payments.dart</code></td><td><code>PaymentsCard</code>, <code>TakePaymentSheet</code> and <code>PaymentDetailsSheet</code>.</td></tr>
+        <tr><td><code>lib/widgets/order_steps.dart</code></td><td><code>StepTitle</code>, <code>KitchenCheckCard</code>, <code>confirmKitchen()</code> and <code>PriceStepCard</code>.</td></tr>
+        <tr><td><code>lib/widgets/order_link.dart</code></td><td>The ordering link copy button and the Kitchen call button.</td></tr>
+        <tr><td><code>lib/order_alerts.dart</code></td><td>Order notifications on Android by polling <code>/orders?sort=recent</code>: every 2 minutes while open, about every 15 minutes in the background.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>Autosave:</b> <code>_autosave()</code> posts the draft after each item change, at each step and on leaving, once there is an item or a customer. Saves are serialised through <code>_autosaving</code>, because two concurrent creates would make two drafts. The server finds the draft by <code>id</code> or <code>client_uuid</code>. Photos already sent are kept by id and not sent again.</li>
+      <li><b>The Review is local until Confirm order:</b> the kitchen check, the price confirmation and the payments are held in the form. Confirm order posts the order with <code>submit</code>, <code>kitchen_checked</code> and <code>confirm_price</code>, then each payment, then <code>/approve</code>.</li>
+      <li><b>Refresh price:</b> <code>_refreshPrices()</code> autosaves, reads the order back, copies each line's <code>value</code> and the order's <code>discount_amount</code>, reloads the quote, and clears the local price confirmation when the total changed. It runs behind a blocking "Refreshing prices..." loader so repeated taps cannot stack requests.</li>
+      <li><b>Take payment:</b> the Advance and Balance tabs are hidden when <code>min_now</code> covers everything due (<code>_full</code>). The Save button stays disabled until "I have received" is ticked and the amount reaches <code>min_now</code>.</li>
+      <li><b>Payment details:</b> the account card is shown whenever the payment data carries an account and something is due, whether or not the price is confirmed.</li>
+      <li><b>Server address:</b> native builds take <code>--dart-define=SERVER_URL</code>. The web build calls its own origin at <code>/odoo[/&lt;environment&gt;]</code>, which harleydev forwards to that Odoo.</li>
+    </ul>
+  </section>
+
+  <section id="files">
+    <h2>14. Module reference</h2>
+    <table>
+      <thead><tr><th>File</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><td><code>models/custom_order.py</code></td><td>The order and its lines: constants, the workflow, pricing, the minimum-payment rule, <code>_add_payment()</code>, <code>_write_payload()</code>, <code>_write_lines()</code>, <code>_quote()</code>, the customer emails and the WhatsApp message.</td></tr>
+        <tr><td><code>models/custom_payment.py</code></td><td>Payments and payment accounts, <code>action_pull_from_accounting()</code>, <code>_upi_link()</code>.</td></tr>
+        <tr><td><code>models/custom_section.py</code>, <code>custom_item.py</code></td><td>The catalogue: sections, options, items and choices.</td></tr>
+        <tr><td><code>models/custom_customer.py</code></td><td>The customer record per mobile number.</td></tr>
+        <tr><td><code>models/custom_chef.py</code></td><td>Chefs and the hooks into the app's setup.</td></tr>
+        <tr><td><code>models/custom_calendar.py</code>, <code>harleys_pincode.py</code>, <code>stock_warehouse.py</code></td><td>Calendar, pincode lookups and nearest outlet, and the pickup-outlet flag.</td></tr>
+        <tr><td><code>models/res_company.py</code>, <code>res_config_settings.py</code>, <code>custom_web_hit.py</code></td><td>Kitchen numbers, the settings block, and the site's counted requests.</td></tr>
+        <tr><td><code>controllers/api.py</code></td><td>The device API, the kitchen API, the website API and the shared serialisers (<code>_order_data</code>, <code>_payment_data</code>, <code>_catalog</code>).</td></tr>
+        <tr><td><code>controllers/site.py</code></td><td>Serves the static site at <code>/customorders</code>.</td></tr>
+        <tr><td><code>views/custom_order_views.xml</code></td><td>Search, list, kanban, calendar, form, pivot and graph views of the order, and its actions.</td></tr>
+        <tr><td><code>views/*.xml</code> (others), <code>views/menus.xml</code></td><td>Payments, catalogue, calendar, chefs, customers, the warehouse flag, the settings block and the menus.</td></tr>
+        <tr><td><code>security/security.xml</code>, <code>ir.model.access.csv</code></td><td>Groups, record rules and access rights.</td></tr>
+        <tr><td><code>data/*.xml</code></td><td>The sequence, the help number parameter, the cron, the starting choices, sections and calendar, and the customer email view.</td></tr>
+        <tr><td><code>report/custom_order_report.xml</code></td><td>The Order Sheet PDF: what to make, with photos.</td></tr>
+        <tr><td><code>hooks.py</code>, <code>migrations/</code></td><td>The install hook, and the 19.0.1.17.0 and 19.0.1.24.0 migrations.</td></tr>
+        <tr><td><code>static/site/</code></td><td>The built ordering site. Generated: do not edit by hand.</td></tr>
+        <tr><td><code>tests/test_custom_order.py</code></td><td>19 <code>HttpCase</code> tests over the app, kitchen and website APIs and the models.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="config">
+    <h2>15. Settings and parameters</h2>
+    <table>
+      <thead><tr><th>Key</th><th>Set in</th><th>Use</th></tr></thead>
+      <tbody>
+        <tr><td><code>harleys_custom.order_url</code></td><td>Settings: Ordering Page Link</td><td>Overrides the ordering page address. Empty: this Odoo's own <code>/customorders/order</code>.</td></tr>
+        <tr><td><code>harleys_custom.contact_phone</code></td><td>Settings: Customer Help Number</td><td>Shown on the site, the tracking page, the emails and the WhatsApp message.</td></tr>
+        <tr><td><code>harleys_custom.kitchen_phone</code></td><td>Settings: Default Kitchen Number</td><td>The kitchen number for a company without its own.</td></tr>
+        <tr><td><code>res.company.custom_kitchen_phone</code></td><td>Settings: Kitchen Number (per company)</td><td>The app's Call kitchen button for that GST company's outlets (<code>_custom_kitchen_phone()</code>).</td></tr>
+        <tr><td><code>harleys_custom.portal_token</code></td><td>Settings: Website Portal Token</td><td>Only for the legacy Vercel site's server. Empty turns that API off.</td></tr>
+        <tr><td><code>harleys_custom.recaptcha_site_key</code>, <code>harleys_custom.recaptcha_secret</code></td><td>System Parameters</td><td>reCAPTCHA v2 for the site's lookups. Without the secret every lookup passes.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="tests">
+    <h2>16. Tests</h2>
+    <p>The tests are <code>HttpCase</code> tests tagged <code>post_install</code>, with the India Post and Nominatim lookups stubbed (<code>harleys_pincode._get_json</code>). The dev configuration pins the database, so run them on a scratch database with its own filter and ports, one run at a time:</p>
+    <pre><code>cd ~/Vineeth/Odoo
+odoo_code/venv/bin/python odoo_code/odoo/odoo-bin -c odoo_code/config/odoo.conf \
+  -d rt_custom --db-filter='^rt_custom$' -i harleys_custom --test-tags=/harleys_custom \
+  --stop-after-init --workers=0 --http-port=8197 --gevent-port=8196 --logfile=/tmp/rt_custom.log
+dropdb rt_custom
+grep -E "test_custom_order: (FAIL|ERROR)|tests when loading" /tmp/rt_custom.log</code></pre>
+    <table>
+      <thead><tr><th>Test</th><th>Covers</th></tr></thead>
+      <tbody>
+        <tr><td><code>test_app_order_flow</code></td><td>Catalogue, draft save and resend, photos, suggested price by kg, a bulk order approved at half, pickup refused with money due, the customer's emails.</td></tr>
+        <tr><td><code>test_outlet_prices_confirms_and_approves</code></td><td>The kitchen gate on the price, prices from the app ignored, a discount reopening the price, the full payment of a custom order, the price lock, approval, verify and reject.</td></tr>
+        <tr><td><code>test_review_prices_come_with_the_order</code>, <code>test_item_prices</code></td><td>Prices and workings on the Review, pricing by piece and by kg, a catalogue price change leaving placed orders, no prices or props on the website.</td></tr>
+        <tr><td><code>test_kitchen_checked_before_approval</code>, <code>test_chef_makes_the_orders</code></td><td>The kitchen check from the outlet and from the chef, the chef's scope and data, kitchens that cannot be outlets.</td></tr>
+        <tr><td><code>test_delivery_payments_and_expenses</code></td><td>A delivery order, the customer's payment proof and QR, payments confirmed on the app, expenses, and the closed tracking page.</td></tr>
+        <tr><td><code>test_website_order</code>, <code>test_vercel_site_by_portal_token</code></td><td>The site's order, validation and limits, and the legacy API with the portal token.</td></tr>
+        <tr><td><code>test_changes_need_a_note</code>, <code>test_manager_changes_reach_the_customer</code>, <code>test_orders_stay_with_their_outlets</code>, <code>test_order_numbers_are_unique</code></td><td>The manager note, update emails, record rules and the unique order number.</td></tr>
+        <tr><td><code>test_sizes_and_delivery</code>, <code>test_calendar_and_lead_time</code>, <code>test_outlets_nearest_first</code>, <code>test_lookups_never_block</code>, <code>test_pull_accounts_from_accounting</code>, <code>test_catalogue_items</code></td><td>Variants and delivery address, the calendar and lead time, nearest outlets, lookups that fail quietly, payment accounts from Accounting, and the catalogue.</td></tr>
+      </tbody>
+    </table>
+    <p>A clean run ends with <code>0 failed, 0 error(s) of 19 tests</code>. The manual checks for a release are in the <a href="testing-guide.html">Testing Points</a>.</p>
+  </section>
+
+  <section id="release">
+    <h2>17. Build and release</h2>
+    <h3><span class="step-num">1</span>Odoo first</h3>
+    <p>Upgrade the module after pulling: <code>-u harleys_custom</code> (and <code>harleys_mobile_challan</code> when it changed). The app relies on what the server sends (<code>min_now</code>, <code>discount_amount</code>, <code>can_approve</code>, <code>kitchen_ok</code>), so the server goes to an environment before the app that expects it.</p>
+    <h3><span class="step-num">2</span>The ordering site</h3>
+    <pre><code>cd ~/Vineeth/harleys_custom_orders     # branch odoo-static
+npm run build:odoo                      # exports the site into harleys_custom/static/site</code></pre>
+    <h3><span class="step-num">3</span>The app</h3>
+    <pre><code>cd ~/Vineeth/harleys_mobile             # version in pubspec.yaml
+
+# a test environment, installed beside the usual app (own app id and name)
+flutter build apk --release --split-per-abi --target-platform android-arm64 \
+  -P appVariant=uat --dart-define=SERVER_URL=https://&lt;uat-odoo-address&gt;
+
+# production: always harleys.odoo.com
+flutter build apk --release --split-per-abi --target-platform android-arm64 \
+  --dart-define=SERVER_URL=https://harleys.odoo.com
+
+# the web build served by harleydev at /app
+cd ~/Vineeth/harleydev &amp;&amp; scripts/build-grn-web.sh</code></pre>
+    <div class="callout warn">
+      <b>Production builds</b>
+      The APK offered for download must be built with <code>SERVER_URL=https://harleys.odoo.com</code>. A build without it points at the development tunnel.
+    </div>
+  </section>
+
+  <section id="changes">
+    <h2>18. Recent changes</h2>
+    <table>
+      <thead><tr><th>Ticket</th><th>Area</th><th>Change</th></tr></thead>
+      <tbody>
+        <tr><td>TKT-1331</td><td>Module 19.0.1.25.0, 19.0.1.26.0; app 5.5.8</td><td>Minimum payment: a custom order in full, a bulk order at least half (<code>BULK_ADVANCE</code>). <code>advance_asked</code> removed. Prices and discounts only in Odoo. The per-item discount removed, <code>discount_amount</code> editable, <code>amount_total</code> computed, read-only in the views. Labels: Suggested Price, Sug Price, Items Total. A price or discount edit reopens a confirmed price. <code>_write_lines()</code> keeps a price set in Odoo across autosaves. The kitchen gate in <code>_confirm_price_by()</code>. The account always sent to staff. <code>price_phone</code> and the price-change call removed. Orders listed by <code>create_date</code>.</td></tr>
+        <tr><td>TKT-1331</td><td>App</td><td>Autosave from the first item with no Save draft button, the refresh icon and loader, "Order price" naming, the Take payment sheet without tabs for a full payment, the QR whenever something is due, the kitchen gate on Confirm a new price.</td></tr>
+        <tr><td>TKT-1326</td><td>Module and app</td><td>Start Production dropped as a step. Pickup blocked while money is due.</td></tr>
+        <tr><td>TKT-1324, TKT-1325, TKT-1312</td><td>Module and app</td><td>Chefs and the Kitchen tab, a draft visible to the chef once it has items and a date, approval on the app, the numbered steps, price and payment on the order.</td></tr>
+        <tr><td>TKT-1315, TKT-1278, TKT-1289</td><td>Module and site</td><td>The site served by Odoo at <code>/customorders</code> with rate-limited lookups, the legacy portal-token API kept during the cutover, and the token's Generate and Copy buttons.</td></tr>
+        <tr><td>TKT-1329</td><td><code>harleys_mobile_challan</code></td><td>Shipped alongside: the MR Ack list shows the acknowledgements in two columns, <b>W: Store</b> and <b>P: Production</b>, replacing the combined summary field.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="decisions">
+    <h2>19. Design decisions</h2>
+    <ul>
+      <li><b>Records only.</b> No sale order, stock or accounting documents are created, so the module cannot corrupt operations and can be rolled out without touching finance. The cost is that the sales order or indent is still made by hand.</li>
+      <li><b>Prices only in Odoo.</b> An earlier version let the outlet type prices and discounts on the app. It was removed so one place decides a price, every change is in the order's history, and a phone cannot give a discount.</li>
+      <li><b>One discount, on the order.</b> The per-item discount made the total hard to explain to the customer. An item's own price already covers a per-item change.</li>
+      <li><b>The total freezes on confirmation.</b> <code>amount_total</code> stops following the lines once agreed, so what the customer was told cannot move silently. Any price edit reopens it and is logged.</li>
+      <li><b>The price locks on the app after a payment.</b> A change after money is in is a manager's decision.</li>
+      <li><b>A fixed minimum payment instead of an asked advance.</b> Full for custom and half for bulk removes a number the outlet could get wrong.</li>
+      <li><b>Kitchen before price.</b> A price agreed for something the kitchen cannot make is worse than no price.</li>
+      <li><b>The chef sees no prices or contacts.</b> The kitchen needs what to make and by when, nothing more.</li>
+      <li><b>Customers apart from contacts.</b> <code>harleys.custom.customer</code> keeps walk-in customers out of <code>res.partner</code>.</li>
+      <li><b>The site served by Odoo.</b> Same origin means no token in the browser and no CORS. The Vercel-hosted first version stays reachable by portal token only until its orders close.</li>
+      <li><b>Device token, not a web session.</b> The app reuses the challan app's device enrolment and employee sign-in.</li>
+    </ul>
+  </section>
+
+  <section id="limitations">
+    <h2>20. Known limitations / open items</h2>
+    <ul>
+      <li><b>Overpayment is warned, not blocked.</b> The app asks before saving more than is due, and the server accepts it. Whether to refuse it is undecided.</li>
+      <li><b>Empty drafts.</b> Autosave creates a draft from the first item. Abandoned drafts stay until deleted in Odoo. No cleanup job exists.</li>
+      <li><b>Kg edited in Odoo on a draft</b> is recomputed when the app saves the draft again, because the lines are replaced. Only <code>value</code> is carried over.</li>
+      <li><b>The price carry-over is positional.</b> Reordering items on the app while a manager has set prices drops those prices.</li>
+      <li><b>The kitchen check is not enforced for a manager in Odoo.</b> <code>action_approve()</code> and <code>action_confirm_price()</code> do not look at <code>kitchen_ok_at</code>. Only the app routes do.</li>
+      <li><b>Deliveries are not blocked by money due.</b> Only <code>action_picked_up()</code> checks <code>amount_due</code>.</li>
+      <li><b><code>action_cancel()</code> and <code>action_draft()</code></b> are limited to managers by their buttons and by the app route, not by a check in the method.</li>
+      <li><b>Price and Order Discount are not manager-only.</b> The line's <code>value</code> and the order's <code>discount_amount</code> carry no group, so any Custom Orders User who can edit the order in Odoo can change them. Only <b>Confirm Price</b> and <b>Change Price</b> check for a manager. Every such edit reopens a confirmed price and is logged.</li>
+      <li><b>The guards sit on the entry points.</b> Kitchen before price and price before payment are checked in <code>_confirm_price_by()</code>, <code>_add_payment()</code> and the <code>/approve</code> route. A payment added by hand in the Payments tab in Odoo is not held to them.</li>
+      <li><b>The site's pay box</b> still reads <code>advance_asked</code>, which the API no longer sends. The label falls back to "To pay", and the Review step still says "pay the advance". A proof below the minimum is refused with the outlet's wording ("take ₹…"), because the customer's page shows the server's message as it is. Update the wording at the next site build.</li>
+      <li><b>Leftovers in databases that had them:</b> the parameter <code>harleys_custom.price_phone</code> and the column <code>res_company.custom_price_phone</code> are unused.</li>
+      <li><b>App and API compatibility is by convention.</b> An older server with a newer app, or the reverse, is not detected beyond the minimum app version check.</li>
+      <li><b>Notifications are polled</b> and Android only. There is no push service.</li>
+      <li><b>Lookups depend on free public APIs.</b> When they do not answer, the address is typed by hand and no outlet is suggested.</li>
+      <li><b>The manifest description is out of date.</b> It still says a manager moves the order into production, and names an email check (Disify) that the code does not call.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Internal implementation reference — Harleys Odoo 19 Enterprise. Looking for a non-technical walkthrough instead? See the <a href="user-guide.html">User Guide</a>. For what to check before a release, see the <a href="testing-guide.html">Testing Points</a>.
+  </footer>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>
