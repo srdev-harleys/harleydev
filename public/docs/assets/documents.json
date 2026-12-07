@@ -66,6 +66,12 @@
       "updated": "2026-12-03",
       "userGuide": "production-plan-report/user-guide.html",
       "developerGuide": "production-plan-report/developer-guide.html"
+    },
+    {
+      "title": "Indent to Delivery — Master Guide (Indent, MO and PO Flows)",
+      "description": "The master reference for the whole Indent, Manufacturing Order and Purchase Order chain, corrected and completed after a full code and database audit: setup, every step with 'Must see' checks, Studio PO approvals, merges, material requests, receipts, bills, returns, write-offs and close, plain-language explanations of hidden behaviour, every branch, permissions, all user-facing messages and known gaps.",
+      "updated": "2026-12-07",
+      "userGuide": "indent-po-mo-complete/user-guide.html"
     }
   ]
 }

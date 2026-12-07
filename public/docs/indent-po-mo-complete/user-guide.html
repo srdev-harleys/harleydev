@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indent, MO and PO — Master Guide</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">User Guide — Harleys Odoo 19 Enterprise</p>
+    <h1>Indent to Delivery: the Master Guide (Indent, Manufacturing Order and Purchase Order Flows)</h1>
+    <p class="dek">The master reference for the whole chain: an outlet's indent, the Manufacturing Orders it creates, the Purchase Orders raised when the store runs short, and the delivery back to the outlet. It covers every step, every branch the code allows, who may press each button, the exact messages Odoo shows, and the hidden behaviours that surprise people. Wherever something is not obvious, a plain-language "What this means for you" note explains it.</p>
+    <div class="meta">
+      <span><b>Audience</b> Outlets, Central Store, Central Production, Procurement, administrators</span>
+      <span><b>Version</b> 8 Oct 2026 master edition — corrected and completed after a full audit of harleys_customization, harleys_connect, harleys_reports, hr_shared_login_binding, stock_no_negative, the Odoo 19 source and the odoo-e database. Figures are from the local odoo-e copy; confirm them on the live server before quoting.</span>
+      <span><b>Verified run</b> IND14374, created to Closed in 63 minutes</span>
+    </div>
+  </header>
+
+  <div class="callout">
+    <b>How to read this guide</b>
+    Each Part follows one stage. Numbered steps are the normal path. A "Must see" line tells you what the screen should show before you move on. "What this means for you" notes explain hidden behaviour in plain words. Each Part ends with a branch table for things that go differently. Words in bold are the exact labels on the screen.
+  </div>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#overview">The process in one view</a></li>
+      <li><a href="#roles">Roles and permissions</a></li>
+      <li><a href="#master">Master data the flow depends on</a></li>
+      <li><a href="#setup">Setting up the master data, click by click</a></li>
+      <li><a href="#indent">Part A — Create and send the indent</a></li>
+      <li><a href="#approve">Part B — Central Store approval</a></li>
+      <li><a href="#mo">Part C — The Manufacturing Order process, end to end</a></li>
+      <li><a href="#issue">Part D — Store issues material, and the shortage decision</a></li>
+      <li><a href="#po">Part E — The Purchase Order process, end to end</a></li>
+      <li><a href="#fg">Part F — Finished goods back to the store</a></li>
+      <li><a href="#dispatch">Part G — Dispatch to the outlet</a></li>
+      <li><a href="#receive">Part H — Outlet receipt and quality check</a></li>
+      <li><a href="#returns">Returns</a></li>
+      <li><a href="#close">Part I — Close the indent</a></li>
+      <li><a href="#writeoffs">Write-offs and the audit trail</a></li>
+      <li><a href="#rules">Transfer rules that apply everywhere</a></li>
+      <li><a href="#branches">Every possibility: branch map</a></li>
+      <li><a href="#status">Status reference</a></li>
+      <li><a href="#messages">Messages Odoo shows, and what to do</a></li>
+      <li><a href="#gaps">Known gaps on the current database (odoo-e)</a></li>
+      <li><a href="#checklist">Checklists</a></li>
+    </ol>
+  </nav>
+
+  <!-- ===================================================== -->
+  <section id="overview">
+    <h2>1. The process in one view</h2>
+    <p>An <b>Indent Request</b> (IND…) is an outlet's order on its city's Central Store for a receiving date, normally two days out. Approving it creates the <b>Manufacturing Orders</b> for items the kitchen makes and <b>two linked transfers</b> that carry the goods Store → Transit → Outlet. A <b>Purchase Order</b> enters only when the store cannot cover what production or an outlet needs.</p>
+<pre>
+ DAY D          OUTLET        Indent: Draft ──Send──▶ Sent
+                                                    │
+                CENTRAL STORE  Approve lines ───────┤
+                                                    ├──▶ Manufacturing Orders (produced items, pooled, whole batches)
+                                                    └──▶ Leg 1  Store → Transit   +   Leg 2  Transit → Outlet
+
+ DAY D+1        PRODUCTION     MO: Confirm → Reserve → (short?) Material Request
+                CENTRAL STORE  Issue material to production ──(store short?)──▶ PURCHASE BRANCH
+                                                                                RFQ → Confirm → Approve → PO
+                                                                                → Vendor delivers → Receipt (GRN)
+                                                                                → stock at Central Store
+                PRODUCTION     Start → Lot → Quality check → Produce All → transfer finished goods to store
+
+ DAY D+2        CENTRAL STORE  Receive finished goods → Reserve leg 1 → Confirm (goods into transit)
+                OUTLET         Leg 2 pre-filled → Quality check → Confirm (goods into outlet stock) → Close indent
+</pre>
+    <table>
+      <thead><tr><th>Stage</th><th>Owner</th><th>What happens</th><th>Record</th></tr></thead>
+      <tbody>
+        <tr><td>1. Draft</td><td>Outlet</td><td>Create from the outlet template, verify the outlet password, enter quantities and receiving date.</td><td>IND…</td></tr>
+        <tr><td>2. Sent</td><td>Outlet</td><td>Send to the Central Store. Odoo checks password, zero lines and approved recipes.</td><td>IND…</td></tr>
+        <tr><td>3. Approved</td><td>Central Store</td><td>Approve lines. Odoo creates MOs and both transfer legs.</td><td>MO, two transfers</td></tr>
+        <tr><td>4. Production</td><td>Production</td><td>Confirm, reserve, request material, produce, quality-check.</td><td>TG-CP/MO/…</td></tr>
+        <tr><td>4a. Material issue</td><td>Central Store</td><td>Send ingredients to production.</td><td>HYD-CS/INT/…</td></tr>
+        <tr><td>4b. Purchase (branch)</td><td>Procurement, Purchase Manager, Store</td><td>RFQ, approval, vendor order, goods receipt with batch and quality check.</td><td>P0…, HYD-CS/IN/…</td></tr>
+        <tr><td>5. Finished goods</td><td>Production → Store</td><td>Move finished goods to the Central Store.</td><td>HYD-CP/INT/…</td></tr>
+        <tr><td>6. Dispatch</td><td>Central Store</td><td>Validate leg 1. Goods enter transit and leg 2 is pre-filled.</td><td>HYD-CS/TRANSHYDCS/…</td></tr>
+        <tr><td>7. Outlet receipt</td><td>Outlet</td><td>Quality check, enter actual quantity, validate leg 2.</td><td>HYD-KKP/TRANSHYDKKP/…</td></tr>
+        <tr><td>8. Closed</td><td>Outlet</td><td>Close manually. Automatic close only if the scheduled job is active.</td><td>IND…</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="roles">
+    <h2>2. Roles and permissions</h2>
+    <table>
+      <thead><tr><th>Role</th><th>Odoo groups that matter</th><th>Main responsibility</th></tr></thead>
+      <tbody>
+        <tr><td><b>Outlet</b> (shared outlet login)</td><td>Indent User, Inventory User, Quality User</td><td>Create, send, receive and close indents. Outlet quality checks.</td></tr>
+        <tr><td><b>Central Store</b> (warehouse lead)</td><td>Inventory Manager, Indent User, Manufacturing User, Purchase Manager</td><td>Approve indents, issue material, receive vendor goods and finished goods, dispatch.</td></tr>
+        <tr><td><b>Production lead</b></td><td>Manufacturing User, Inventory Manager, Quality User</td><td>Work MOs, request material, produce, send finished goods to the store.</td></tr>
+        <tr><td><b>Procurement / buyer</b></td><td>Purchase Manager (every warehouse and procurement login is a Purchase Manager)</td><td>Create RFQs, confirm them, E-Transfer to integrated vendors. The procurement login has no Inventory rights, so it cannot open receipts or Harleys Reports.</td></tr>
+        <tr><td><b>Purchase Manager</b></td><td>Purchase Manager (the warehouse leads of every city, planning and the CPO)</td><td>Confirm POs, unlock POs, accept vendor price differences, request vendor cancellations, sync vendor prices.</td></tr>
+        <tr><td><b>PO approvers</b> (CPO, Accounts Head, CFO)</td><td>Named in Studio approval rules</td><td>Grant the amount-based approvals on External POs (see Part E step 2).</td></tr>
+        <tr><td><b>Accounts</b> (finance team)</td><td>Accounting Manager or Invoicing</td><td>Approve vendors, create and post vendor bills, credit notes.</td></tr>
+        <tr><td><b>City head</b></td><td>Indent Administrator, Inventory User</td><td>Templates and outlet passwords. Cannot approve indents.</td></tr>
+        <tr><td><b>Recipe approver</b></td><td>Manufacturing Administrator <i>and</i> BOM Create/ Edit Access</td><td>Approve or reject recipes (BoMs). Only users who hold both groups can. There is no per-city recipe approver.</td></tr>
+        <tr><td><b>System administrator</b></td><td>Settings</td><td>Operation types, locations, groups, default warehouses, scheduled jobs, and the Settings-only bulk actions (Indent Sent, Approve Multiple BOM, Approve Multiple Products).</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Who may press what</h3>
+    <table>
+      <thead><tr><th>Button or action</th><th>Where</th><th>Required</th></tr></thead>
+      <tbody>
+        <tr><td>New, Verify, Save, Send, Close (indent)</td><td>Indent form</td><td>Indent User plus the template password. Send shows only in Draft. Close and Receipt show only in Approved.</td></tr>
+        <tr><td>Delete an indent</td><td>Indent list or form</td><td>Draft only, and an Indent User can delete only indents they requested themselves.</td></tr>
+        <tr><td>Manufacturing Orders smart button on the indent</td><td>Indent form</td><td>Manufacturing User. Outlets do not see it.</td></tr>
+        <tr><td>Edit a Sent indent's quantities and receiving date</td><td>Indent form</td><td>Inventory Manager. Changing the template or deleting lines fails once the indent is Sent.</td></tr>
+        <tr><td>Actions → Create Draft MO's and Transfers</td><td>Indent Request Lines list</td><td>Inventory Manager on odoo-e (the server action's group). The wizard itself also admits Indent Administrator.</td></tr>
+        <tr><td>Actions → Indent Sent (bulk send)</td><td>Indent list</td><td>System administrators (Settings) only. It exists only in the database. Dangerous: see Part A branches.</td></tr>
+        <tr><td>Send / Approve / Reject a recipe (BoM)</td><td>Bill of Materials form</td><td>Send: BoM Create/Edit Access. Approve and Reject: Manufacturing Administrator <i>plus</i> BoM Create/Edit Access. "Approve Multiple BOM" in the list: Settings only.</td></tr>
+        <tr><td>Approve / Reject a product</td><td>Product form</td><td>Inventory Manager. "Approve Multiple Products": Settings only.</td></tr>
+        <tr><td>Approve / Reject a vendor</td><td>Contact form</td><td>Accounting Manager.</td></tr>
+        <tr><td>Create or edit a BoM</td><td>Bill of Materials</td><td>BoM Create/Edit Access (user setting). Nobody can delete a BoM from the screen.</td></tr>
+        <tr><td>Merge Manufacturing Orders menu</td><td>Manufacturing → Operations</td><td>Designed for Manufacturing Administrator, but every Manufacturing User sees it. Actions → Merge on the MO list has no restriction at all.</td></tr>
+        <tr><td>Create Material Request, Internal Transfer to store</td><td>MO Material Requirements, MO list</td><td>Manufacturing User (to see the menus) and Inventory User (to run the wizards). The requirements lists show only lines of production centres where you are an Allowed User.</td></tr>
+        <tr><td>Confirm Order (button on RFQ)</td><td>Purchase form</td><td>Purchase Manager. External POs also need the Studio approvals (Part E step 2).</td></tr>
+        <tr><td>Actions → Confirm RFQ</td><td>Purchase <b>list</b> only (not the form)</td><td>Any purchase user. Same checks as Confirm Order, including the Studio approvals.</td></tr>
+        <tr><td>Lock / Unlock a confirmed PO</td><td>Purchase form</td><td>Lock: any purchase user. Unlock: Purchase Manager.</td></tr>
+        <tr><td>Actions → Merge RFQs</td><td>Purchase list</td><td>Invoicing group. The procurement login does not see it.</td></tr>
+        <tr><td>Sync Vendor Prices, Purchase Integration Configuration</td><td>Vendor form</td><td>Purchase Manager. Bind Existing Order Endpoints: Connect Manager only.</td></tr>
+        <tr><td>Confirm (post) a vendor bill</td><td>Bill form</td><td>Accounting Manager. Actions → Confirm Entries on the bill list: Invoicing group, which includes some store logins.</td></tr>
+        <tr><td>Approve Order</td><td>Purchase form</td><td>Purchase Manager</td></tr>
+        <tr><td>E-Transfer</td><td>Confirmed PO of an integrated vendor</td><td>Purchase User</td></tr>
+        <tr><td>"Accept live vendor prices for mismatched lines", Request Vendor Cancellation</td><td>E-Transfer review, PO</td><td>Purchase Manager</td></tr>
+        <tr><td>Lock/Unlock a transfer</td><td>Transfer Action menu</td><td>Inventory Manager</td></tr>
+      </tbody>
+    </table>
+    <div class="callout warn">
+      <b>A role name is not enough</b>
+      The button appears only when the user has the group. In the verified run the city head, an Indent Administrator, saw only Export and Delete under Actions, because the approval action on odoo-e is limited to Inventory Manager. Check the user's groups, not the job title.
+    </div>
+
+    <h3>What each role can see</h3>
+    <ul>
+      <li><b>Indents:</b> any Indent User can open and edit every indent in the companies they have ticked, including other outlets' indents. Creating and deleting is limited to their own. <i>What this means for you:</i> the outlet password, not the list, is what keeps outlets apart.</li>
+      <li><b>Purchase Orders:</b> every purchase user sees every PO of their companies. POs are not filtered by warehouse.</li>
+      <li><b>Receipts and other transfers:</b> users with "Restrict Warehouse for Users" see only transfers of their own warehouses. An outlet therefore usually sees only its own leg of an indent.</li>
+      <li><b>Dropdowns:</b> "Create and edit" is switched off everywhere. You can only pick existing records, with "Search More…". A new vendor or product must be created from its own menu and approved first.</li>
+      <li><b>Menus:</b> Indent Request, Indent Requests and Indent Request Lines are open to everyone with the app. Outlet Wise Indent Template is for Indent Administrators. MO Material Requirments and MO Consumption are for Manufacturing Users. Purchase → Reporting is for Purchase Managers. Harleys Reports needs Inventory User.</li>
+    </ul>
+
+    <h3>Signing in on a shared login</h3>
+    <ol>
+      <li><b>Email and password → Log in.</b> Authenticates the functional account.</li>
+      <li><b>Confirm your identity.</b> Enter your own employee login and password. Odoo checks you are authorised for this account and tags every later chatter entry "Logged by &lt;you&gt;".</li>
+      <li><b>Select the companies.</b> Tick the state company, then click Confirm. A second click is sometimes needed.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the Odoo home screen with the state company ticked in the company switcher at the top right. If the company popup keeps returning, you have not clicked its Confirm button.</p>
+    <p>Credentials are issued by the administrator and are not written in this guide.</p>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="master">
+    <h2>3. Master data the flow depends on</h2>
+    <p>Most stoppages in the verified run were configuration, not clicks. Each item below is checked by the code at some step.</p>
+    <table>
+      <thead><tr><th>Item</th><th>Rule in the code</th><th>Where it bites</th></tr></thead>
+      <tbody>
+        <tr><td><b>Product approval</b></td><td>A new product is created archived in Draft. Send → Approve activates it. Sale and purchase GST taxes are mandatory. Internal Reference must be unique.</td><td>Only approved, active products can be put on indents, MOs and POs.</td></tr>
+        <tr><td><b>Batch Size and Production Section</b></td><td>Set on the product. Batch Size drives rounding in approval. Section groups MOs and material requests.</td><td>Approval stops with "Please provide the batch size for the product" if it is missing.</td></tr>
+        <tr><td><b>Recipe (BoM) approval</b></td><td>A new BoM is created archived in Draft. Send → Approve activates it. Reject returns it for correction. Quantity and unit changes on lines are logged on the BoM. <b>Approval is not a lock:</b> editing an approved BoM keeps it Approved. 424 of 436 BoMs have no company, so one approval covers every state.</td><td>An indent line for a product on the standard "Manufacture" route cannot be sent without an <i>approved</i> BoM in the indent's company or with no company.</td></tr>
+        <tr><td><b>BoM consumption</b></td><td>All BoMs use "warning".</td><td>Produce All shows a Consumption Warning when the used quantity differs from the recipe.</td></tr>
+        <tr><td><b>MTO route on made components</b></td><td>Production pulls components with "use stock, else make" rules.</td><td>A child MO is created only if the component also has the "Replenish on Order (MTO)" route and Central Production is short. 32 made products lack the MTO route.</td></tr>
+        <tr><td><b>Removal strategy</b></td><td>552 batch products reserve the earliest expiry first (FEFO). 59 reserve the oldest batch first (FIFO), including all "MEDOVIK AND CHEESECAKES".</td><td>Decides which batch Check Availability &amp; Reserve picks.</td></tr>
+        <tr><td><b>Outlet Indent Template</b></td><td>Holds the outlet password, the two operation types and the product list. A hidden "Delivery Via" field defaults to the first transit location in the database and is never used by the transfers.</td><td>Verify, Send and Close all check the password. The transfers take their locations from the operation types only.</td></tr>
+        <tr><td><b>Operation types</b></td><td>Store → Transit (leg 1) and Transit → Outlet (leg 2), per outlet, must be Internal Transfer types with the right default locations.</td><td>A wrongly edited type creates a leg with the wrong name or locations.</td></tr>
+        <tr><td><b>Stock location fields</b></td><td>Central Store stock carries a "Material Request Operation Type". Central Production stock carries a "Production Transfer Operation Type".</td><td>Create Material Request and Internal Transfer to store use them.</td></tr>
+        <tr><td><b>MO operation type</b></td><td>The approver's Default Warehouse picks the Manufacturing operation type. Few users have one set. Everyone else gets the company's first active Manufacturing type.</td><td>Matters only in Maharashtra: MUM-CP wins over PUN-CP unless the approver's default warehouse is Pune.</td></tr>
+        <tr><td><b>Parent MO lead time</b></td><td>Setting "Harley's Parent MO Lead Time", currently −1. If the setting is ever removed, the code uses 0.</td><td>MO start = receiving date − 1 day. Used by indent approval and sale-order MOs only.</td></tr>
+        <tr><td><b>Quality points</b></td><td>One per state for Central Store receipts, production and outlet receipt. All are simple Pass/Fail with no failure action. Outlets that receive directly from vendors (VIJ-BPM, VIJ-LBT, VIJ-GTR, NCR-WAZ) have no receipt check.</td><td>Validation is refused while a check is not yet recorded. A Fail does <i>not</i> block and does not create a quality alert.</td></tr>
+        <tr><td><b>Vendor approval</b></td><td>A new vendor is created archived in Draft. Send → Approve (Accounting Manager) activates it.</td><td>Nothing on the PO checks vendor status. 57 POs since August went to unapproved vendors. Check the vendor is Approved before ordering.</td></tr>
+        <tr><td><b>Vendor setup</b></td><td>Vendor pricelist, purchase taxes, and for Hyperpure the vendor integration (authenticated connection, units verified, endpoints, outlet mapping).</td><td>E-Transfer refuses until each item is set. 261 of 698 bought products have no vendor pricelist, so Replenishment cannot order them.</td></tr>
+        <tr><td><b>Purchase Category</b></td><td>Required on every PO (added with Studio). Values: Raw Material, Packaging, CapEx, Maintenance, Consumables, Services, IT, Semi Finished, Festive &amp; Promotional Merchandise. Kept under Purchase → Configuration → Products → Purchase Category.</td><td>Decides whether the amount-based approvals apply.</td></tr>
+        <tr><td><b>PO approval</b></td><td>Seven Studio approval rules on Confirm, by amount, for External POs in seven categories, plus the native per-company level. See <a href="#po-approval">Confirm and approve</a>.</td><td>Decides who must approve before a PO can be confirmed.</td></tr>
+        <tr><td><b>Purchase settings</b></td><td>Confirmed POs lock automatically in every company. Receipts reserve at confirmation, ask about backorders and allow new batches. The purchase reminder and procurement scheduler jobs are off.</td><td>Unlocking needs a Purchase Manager. Automatic vendor reminders never go out.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="setup">
+    <h2>4. Setting up the master data, click by click</h2>
+    <p>Do this once per product, recipe and outlet, before the first indent. On odoo-e today 1,144 products and 436 recipes are approved and active. 19 products and 5 recipes wait in Draft.</p>
+
+    <h3><span class="step-num">1</span>Create and approve a product</h3>
+    <p><b>Who:</b> anyone with product rights creates it. An Inventory Manager approves it.</p>
+    <ol>
+      <li>Open <b>Inventory → Products → Products → New</b>.</li>
+      <li>Enter the name and an <b>Internal Reference</b>. The reference must be unique.</li>
+      <li>Set the <b>Unit of Measure</b> and the <b>HSN code</b>.</li>
+      <li>Set both <b>Customer Taxes</b> and <b>Vendor Taxes</b> (GST). Save is refused without them.</li>
+      <li>For stock items tick <b>Track Inventory</b> and choose <b>By Lots</b> so the product is batch-tracked. Enable expiration dates if it expires, and set the shelf life.</li>
+      <li>On the Inventory tab tick the <b>Routes</b>: <b>Buy</b> for purchased items, <b>Manufacture</b> for made items. For a made item used inside another recipe, also tick <b>Replenish on Order (MTO)</b>, or no child MO will be created for it. Hyderabad alone has a "HYD-CS Manufacturing via HYD-CP" route; it has never produced an MO, and other cities have no equivalent.</li>
+      <li>For made items fill <b>Batch Size</b> and <b>Production Section</b>. Without a Batch Size, approval stops. Without a Section, the MO cannot be merged and is hard to find. Today 2 made products have no Batch Size and 144 have no Section.</li>
+      <li>For bought items add the vendor and price on the <b>Purchase</b> tab, and check the <b>Control Policy</b> is "On received quantities".</li>
+      <li>Click <b>Save</b>, then <b>Send</b>. Status becomes Sent.</li>
+      <li><b>Inventory Manager:</b> open the product with the <b>Archived</b> filter, then click <b>Approve</b>, or <b>Reject</b> to send it back.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> Status Approved and the product active. It can now be chosen on indents, recipes and RFQs. A new product stays archived and invisible until approved.</p>
+    <p><i>What this means for you:</i> approval is a one-time gate, not a lock. Editing an approved product later keeps it Approved. If a product has expiry tracking but is not batch-tracked (20 products today), no expiry can be captured when it is received. If shelf-life days are 0 (68 made products today), new batches get no useful expiry.</p>
+    <p>Production sections are kept under <b>Inventory → Configuration → Production Section</b>. The menu is for Inventory Managers, but any user can create or delete a section through other screens, so treat the list with care.</p>
+
+    <h3><span class="step-num">2</span>Create and approve a recipe (BoM)</h3>
+    <p><b>Who:</b> a user with "BOM Create/ Edit Access" creates and sends it. A user with <i>both</i> Manufacturing Administrator and BOM Create/ Edit Access approves it.</p>
+    <ol>
+      <li>An administrator ticks <b>BOM Create/ Edit Access</b> on the user's settings. Without it, the BoM screens are read-only.</li>
+      <li>Open <b>Manufacturing → Products → Bills of Materials → New</b>.</li>
+      <li>Choose the <b>Product</b> and the <b>Quantity</b> the recipe makes.</li>
+      <li>Add each component and its quantity. A component that is itself made needs its own approved BoM, and the MTO route on its product, to become a child MO automatically.</li>
+      <li>Click <b>Save</b>, then <b>Send</b>.</li>
+      <li><b>Approver:</b> use the <b>Sent</b> filter, open the BoM, click <b>Approve</b> or <b>Reject</b>. A Manufacturing Administrator without BoM Create/ Edit Access sees the BoM read-only and has no buttons.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> Status Approved, Approved By and Approved Date filled, and the BoM active. Changes to component quantity or unit are posted in its chatter as "BoM line quantity changed.", "BoM line UoM changed." or "BoM line quantity and UoM changed.". BoMs cannot be deleted from the screen.</p>
+    <p><i>What this means for you:</i> editing an approved BoM does not send it back for approval. 241 approved BoMs were edited after approval. If a recipe change needs sign-off, agree that outside Odoo.</p>
+
+    <h3><span class="step-num">3</span>Create an outlet indent template and password</h3>
+    <p><b>Who:</b> Indent Administrator, usually the city head.</p>
+    <ol>
+      <li>Check both operation types exist for the outlet: Store → Transit and Transit → Outlet, both of type Internal Transfer.</li>
+      <li>Open <b>Indent Request → Indent Request → Outlet Wise Indent Template → New</b>.</li>
+      <li>Pick <b>Operation From</b>, the Store → Transit type. Delivery From fills from it.</li>
+      <li>Pick <b>Operation To</b>, the Transit → Outlet type. Delivery To fills from it and the name becomes "&lt;outlet&gt; Indent Template - N".</li>
+      <li>Type the outlet <b>Password</b> and the same value in <b>Re-Enter Password</b>. Fill both: if Re-Enter is left empty, Odoo saves without checking.</li>
+      <li>On the <b>Products</b> tab add the products the outlet usually orders. Picking a product resets its Qty to 0, so in practice every indent starts at 0. Add only active, approved products: template lines are not checked, and 142 lines today point to archived products.</li>
+      <li>Click <b>Save</b>.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the template in the list with the right Delivery From and Delivery To. Mismatched passwords give "Password and Re-Enter Password do not match."</p>
+    <p><b>Changing a password.</b> Type the new one in both fields and save. <i>What this means for you:</i> each indent stores the password it was verified with. After a change, every older indent still open will fail Send and Close with "Invalid password for the selected outlet." until someone types the new password into its <b>Enter Password</b> field.</p>
+    <p><b>Duplicating a template</b> keeps its operation types and lines, drops both password fields, and renames the copy "&lt;Delivery To&gt; Indent Template - N". Set a password before anyone uses it, or Verify fails.</p>
+    <div class="callout warn">
+      <b>Outlet passwords are not secret inside Odoo</b>
+      Any Indent User can read template passwords through Export or the API, and each indent stores its password in plain text. 24 templates share 5 passwords. A password change would also be written into the chatter history. Treat the outlet password as a guard against mistakes, not as security.
+    </div>
+
+    <h3><span class="step-num">4</span>Create a reorder rule</h3>
+    <p><b>Who:</b> Inventory Manager of the Central Store.</p>
+    <ol>
+      <li>Open <b>Inventory → Operations → Replenishment → New</b>. Or open the product and click the <b>Min/Max</b> smart button.</li>
+      <li>Choose the <b>Product</b> and the <b>Location</b>, which is the Central Store stock.</li>
+      <li>Set <b>Min</b> and <b>Max</b>. When forecast stock drops below Min, Odoo suggests ordering up to Max.</li>
+      <li>Leave <b>Route</b> empty to use the product's route, or pick Buy or Manufacture. Manufacture at a Central Store works only in Hyderabad; elsewhere the manufacture rules deliver to Central Production, not the store. Buy needs a vendor on the product's Purchase tab.</li>
+      <li>Leave <b>Trigger</b> on Manual. All live rules are manual; 108 automatic rules were archived.</li>
+      <li>Click <b>Save</b>.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the rule in the Replenishment list with a To Order quantity whenever forecast stock is below Min.</p>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="indent">
+    <h2>5. Part A — Create and send the indent</h2>
+    <p><b>Who:</b> Outlet. <b>When:</b> day D.</p>
+    <h3><span class="step-num">1</span>Create from the template</h3>
+    <ol>
+      <li>Open <b>Indent Request → Indent Request → Indent Requests → New</b>. Date and Requested By fill in and are read-only. If you work in several companies, check the <b>Company</b> field matches the outlet's state; approval fails later if it does not.</li>
+      <li>Pick the <b>Indent Template</b> for your outlet. Odoo copies Delivery From, Delivery Via (transit), Delivery To, the two operation types and the template's product lines. Changing the template while in Draft throws away the lines and rebuilds them.</li>
+      <li>Set the <b>Receiving Date</b> as DD/MM/YYYY. It becomes the transfers' scheduled date. The MO starts one day earlier. Odoo does not check this date: it accepts today, or even a date in the past. Normal practice is two days ahead (7,323 indents); 29 indents have a receiving date before their own indent date.</li>
+      <li>Type the outlet password in <b>Enter Password</b> and click <b>Verify</b>. On success the indent saves, gets its IND number and shows the <b>Products</b> tab. The password stays stored on this indent and is reused at Send and Close.</li>
+      <li>Enter each <b>Demand</b>. Click the cell twice to edit. Use the search box above the lines to find a product among up to 200 rows. New lines take unit and HSN code from the product and start at 0. Only approved products can be added, and each product only once ("Product '&lt;product&gt;' has already been added to this Indent Request. Duplicate products are not allowed.").</li>
+      <li>Click <b>Save</b>. The password is checked again only if you changed the template or the password field.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> an IND number at the top, Status Draft, the Products tab listing the template's products, and a chatter note "Indent Request created — Logged by &lt;your name&gt;".</p>
+    <h3><span class="step-num">2</span>Send</h3>
+    <ol>
+      <li>Click <b>Send</b>. Odoo checks the password, then zero-demand lines, then recipes.</li>
+      <li>If the <b>Zero Demand Quantity</b> dialog appears ("The following products have a Demand Quantity of 0. These products cannot be included in an Indent Request. Please review the list below."), choose <b>Delete and Continue</b> to remove the zero lines and send in one step, or <b>Cancel</b> to go back. If <i>every</i> line is 0, Delete and Continue ends in "No Indent Request Line" and nothing is deleted.</li>
+      <li>If a produced item has no approved recipe, Odoo stops with "For the '&lt;product&gt;' BOM missing contact your city head". The city head gets the BoM approved. Then send again. This check covers only products on the standard "Manufacture" route.</li>
+      <li>The header and every line move to <b>Sent</b>. The outlet can no longer edit. A store Inventory Manager can still change quantities and the receiving date.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> Status Sent on the header and on every line. The Send button is gone and the fields are grey.</p>
+    <h3>Branches in Part A</h3>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Wrong password</td><td>"Invalid password for the selected outlet."</td><td>Get the current password from the city head.</td></tr>
+        <tr><td>Same product added twice</td><td>Save is refused.</td><td>Change the quantity on the existing line.</td></tr>
+        <tr><td>No lines</td><td>"No Indent Request Line".</td><td>Add at least one product.</td></tr>
+        <tr><td>Product not on template</td><td>Any approved product can be added.</td><td>Add it on the Products tab.</td></tr>
+        <tr><td>Mistake after Send</td><td>Fields are read-only for the outlet. An Inventory Manager can change quantities and the receiving date, and add lines. Changing the template, or removing a line, fails with "You cannot delete this line because the parent Indent Request is not in Draft state."</td><td>Ask the store to correct quantities, or to set a wrong line's quantity to what should be dispatched.</td></tr>
+        <tr><td>Repeat an earlier indent</td><td>Action → Duplicate makes a Draft with a new number and the same lines. It also copies the stored password (so the Products tab shows at once), the template, the receiving date, and the old indent Date, which is read-only and cannot be corrected.</td><td>Change the Receiving Date. Check quantities. Send. If the old Date matters for reporting, create a new indent instead.</td></tr>
+        <tr><td>Delete</td><td>Allowed only in Draft, and only by the person who requested it. Otherwise "You cannot delete this record in its current state. Only records in Draft state can be deleted."</td><td>Delete before sending.</td></tr>
+        <tr><td>Indent sent by mistake</td><td>A Sent indent cannot be deleted, and Close appears only once Approved. If the store never approves it, it stays Sent for ever (148 such indents today).</td><td>Ask the store to approve it and then set the dispatch quantities to 0, or ask an administrator to clean it up.</td></tr>
+        <tr><td>Template password changed after the indent was made</td><td>Send fails with "Invalid password for the selected outlet."</td><td>Type the new password into Enter Password and save, then Send.</td></tr>
+        <tr><td>Indent in the wrong company</td><td>Approval later fails with "Location '…' does not belong to your current company".</td><td>Fix the Company field before sending.</td></tr>
+        <tr><td>Many indents to send at once</td><td>Actions → Indent Sent on the list, Settings users only. It skips the zero-demand dialog, so indents with zero lines are silently left unsent. Used on Approved or Closed indents, it turns their lines back to Sent, and they can then be approved again, creating duplicate MOs and transfers.</td><td>Use it only on Draft indents. Never select Approved or Closed ones.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Finding indents: the list, the form and the history</h3>
+    <ul>
+      <li><b>Indent list.</b> Opens on the <b>Active</b> filter (everything not Closed), grouped by Receiving Date, newest first. Columns: Indent Number, Delivery From, Delivery To, Receiving Date, Manufacturing Orders (status text), Activities, Status. Optional columns: Requested By, Created on, Internal Transfer Status, Company. Approved rows have a cubes button that opens the indent's transfers.</li>
+      <li><b>Search</b> by Indent Number, Delivery From, Delivery To, Requested By, Products, Product Categories or Production Sections.</li>
+      <li><b>Filters.</b> <b>Today</b> means receiving today. <b>This Week</b> and <b>This Month</b> mean receiving date from 6 or 29 days ago <i>onwards</i>, so they also include every future date.</li>
+      <li><b>Group by</b> Date, Requested By, Delivery From, Delivery To, Product, Product Category or Production Section.</li>
+      <li><b>Form.</b> Read-only header fields show Operation Type, Via Operation Type, Delivery From, Delivery Via and Delivery To. The status fields read "&lt;name&gt; - &lt;state&gt;" for each MO and transfer. Closed appears on the status bar only once reached.</li>
+      <li><b>History.</b> The indent's chatter shows "Indent Request created — Logged by &lt;employee&gt;", "Created: N line(s).", "Deleted: N line(s).", "Updated: &lt;product&gt;." and status changes. <i>What this means for you:</i> the old and new value of a line's Demand is recorded but cannot be seen anywhere on screen, because lines have no page of their own.</li>
+    </ul>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="approve">
+    <h2>6. Part B — Central Store approval</h2>
+    <p><b>Who:</b> Central Store with Inventory Manager. <b>When:</b> day D afternoon, ideally once for all outlets of the same receiving date.</p>
+    <ol>
+      <li>Open <b>Indent Request → Indent Request Lines</b>. Approval works on lines so that one run can pool the same product across outlets.</li>
+      <li>Search the indent number and click <b>Search Indent Number for: …</b>. Expand the date group and tick the lines. The lines list has no New button. Its columns are Indent Number, Product, Delivery From, Delivery To, Receiving Date, Avg Cost, Demand, UoM, Supplied Qty, Received Qty, Fill Rate and Status.</li>
+      <li>Click <b>Actions ⚙ → Create Draft MO's and Transfers</b>.</li>
+      <li>If the indent has Sent lines you did not tick, <b>Confirm Partial Selection</b> appears: "You have not selected all the items in an indent. … This creates a PARTIAL MO with MULTIPLE INTERNAL TRANSFERS for this indent." It lists Indent, Product, Demand and Category. <b>Continue</b> approves only the ticked lines. The indent stays Sent until the rest are approved.</li>
+      <li>Read the <b>Create Draft MO</b> dialog. It lists only produced items, merged per product: Demanded Qty, Batch Size, No. of Batch's, Production Qty. Optional columns: Indent Number, Description, On Hand QTY (stock at the first indent's Central Store only). You may change <b>No. of Batch's</b>, <b>Production Qty</b> or <b>Demanded Qty</b>; Production Qty is then recalculated as batches × batch size. Do not delete a row: see the branch table.</li>
+      <li>Click <b>Approve</b>.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the dialog closes and the ticked lines show Approved. Open the indent: the Manufacturing Orders and Internal Transfers smart buttons show counts, and the status fields list each MO and transfer.</p>
+    <h3>What Approve creates</h3>
+    <ul>
+      <li><b>Lines → Approved.</b> The header turns Approved once all its lines are.</li>
+      <li><b>One MO per produced product</b>, in Draft. Quantity = batches × batch size. Source = the indent numbers. Start = the receiving date of the <i>first ticked</i> indent for that product, minus 1 day. Operation type = the Manufacturing type of the approver's default warehouse, or the company's first one if none is set.</li>
+      <li><b>Two confirmed transfers per indent, per approval run</b>, with the indent number as Source Document, the outlet as contact and the receiving date as scheduled date. Each product's leg-1 move is chained to its leg-2 move. The transfers carry each line's <b>Demand</b>, for made and bought items alike. The batch-rounded Production Qty goes only to the MO; the extra stays in stock.</li>
+    </ul>
+    <p>Rounding: one batch covers any demand up to the batch size. Above that the count rounds up. Demand 25 with batch size 12 gives 3 batches, Production Qty 36.</p>
+    <p><i>What this means for you:</i> approval happens all at once. If anything fails, for example a missing batch size, nothing is approved and nothing is created. If it succeeds, the MOs and transfers are fixed: later changes to the indent's quantities or date do not reach them. Each partial approval run adds another pair of transfers, so a part-approved indent has four or more transfers (158 indents today).</p>
+    <h3>Branches in Part B</h3>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Line still Draft</td><td>"Selected indent request line is in draft state."</td><td>The outlet must Send first.</td></tr>
+        <tr><td>Line already approved</td><td>"Selected indent request line is in locked state"</td><td>Untick it. Its MO and transfers exist.</td></tr>
+        <tr><td>Lines from two Central Stores</td><td>"Selected lines "Delivery From" location is not same"</td><td>Approve each store's lines separately.</td></tr>
+        <tr><td>Only bought items</td><td>The dialog is empty. Approve creates only the transfers.</td><td>Approve as normal.</td></tr>
+        <tr><td>Produced item without batch size</td><td>"Please provide the batch size for the product"</td><td>Set Batch Size on the product, then retry.</td></tr>
+        <tr><td>Several outlets want the same item</td><td>Their demand is pooled into one MO.</td><td>Approve all indents of the same receiving date in one run.</td></tr>
+        <tr><td>Pooled indents with different receiving dates</td><td>One MO per product, started from the receiving date of the first ticked indent for that product.</td><td>Approve one receiving date per run.</td></tr>
+        <tr><td>A row deleted in the Create Draft MO dialog</td><td>No MO is made for that product, but its lines are still approved and still go on the transfers.</td><td>Never delete rows. Change No. of Batch's instead.</td></tr>
+        <tr><td>Closed lines selected</td><td>Only Draft and already-approved lines are blocked. Closed lines are approved again and create new MOs and transfers.</td><td>Use the Active filter so Closed lines are not shown.</td></tr>
+        <tr><td>Indent edited after approval</td><td>Quantity or date changes, and new lines, do not reach existing MOs or transfers. A line added to an Approved indent is created already Approved and gets no MO or transfer.</td><td>Correct the MO or transfer directly, or raise a new indent for extra items.</td></tr>
+        <tr><td>Fractional demand just above a batch multiple</td><td>Demand 10.5 with batch size 10 gives 1 batch of 10.</td><td>Check Production Qty covers demand. Raise it on the MO if not.</td></tr>
+        <tr><td>Location of another company</td><td>"Location '…' does not belong to your current company"</td><td>Switch to the indent's company and retry.</td></tr>
+        <tr><td>Approve button missing</td><td>The user lacks Inventory Manager.</td><td>Use the store login.</td></tr>
+        <tr><td>Leg 1 named like an MO or with wrong locations</td><td>The Store → Transit operation type was edited.</td><td>Admin repairs the type. Store sets the transfer's destination to Inter-company transit.</td></tr>
+      </tbody>
+    </table>
+    <p>The indent's <b>Manufacturing Orders</b> and <b>Internal Transfers</b> smart buttons find records by the indent number in their Source fields. Never edit those fields.</p>
+    <p><i>What this means for you:</i> the buttons can mislead.</p>
+    <ul>
+      <li>If the MO is later <b>merged</b>, the new merged MO has only MO numbers as its source, so the button shows the cancelled originals, not the MO that is really being made.</li>
+      <li><b>Returns</b> never appear. Backorders do.</li>
+      <li>The count can include other companies' records while the list shows only the current company's. When nothing matches, the button does nothing.</li>
+      <li>Users with warehouse restriction see only their own leg. The <b>Internal Transfer Status</b> field always lists every transfer.</li>
+    </ul>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="mo">
+    <h2>7. Part C — The Manufacturing Order process, end to end</h2>
+    <h3>Where MOs come from</h3>
+    <table>
+      <thead><tr><th>Source</th><th>How it is made</th><th>Start date</th></tr></thead>
+      <tbody>
+        <tr><td><b>Indent approval</b> (main path)</td><td>The approval wizard, one MO per produced product.</td><td>Receiving date − 1 day</td></tr>
+        <tr><td><b>Child MO</b></td><td>Created when the parent MO is confirmed, for a component that is itself made, <i>only if</i> that component has the MTO route and Central Production does not have enough.</td><td>Usually 1 to 2 hours before the parent (the code meant to align them but never runs)</td></tr>
+        <tr><td><b>Sale order</b></td><td>A make-to-order sale line on a manufactured product. 5,304 exist, all at HYD-CP.</td><td>Sale delivery date − 1 day</td></tr>
+        <tr><td><b>Replenishment</b></td><td>Inventory → Operations → Replenishment, Order on a manufactured product. Possible only where a manufacture rule delivers to that location. Never used so far.</td><td>Standard</td></tr>
+        <tr><td><b>Merge</b></td><td>A merge creates a new MO from several and cancels the originals (see step 1).</td><td>Earliest of the merged MOs</td></tr>
+        <tr><td><b>Manual</b></td><td>Manufacturing → Operations → Manufacturing Orders → New.</td><td>As entered</td></tr>
+      </tbody>
+    </table>
+
+    <h3>MO lifecycle</h3>
+    <p>Draft → Confirmed → In Progress → To Close → Done. Cancelled is possible before Done. Work orders are not used at Harleys (no work centres or operations exist), so ignore Plan, Unplan and work-order screens.</p>
+    <p><b>MO form fields added by Harleys:</b> Batch Size, Batch Qty (read-only), Section, Is Merged. Component columns: <b>Reserve &amp; Check Availability</b>, <b>Required Qty</b>, <b>Product Category</b>. List optional columns: Is Merged, Transfer Created.</p>
+
+    <h3><span class="step-num">1</span>Find and plan</h3>
+    <ol>
+      <li><b>Who:</b> Production lead. Open <b>Manufacturing → Operations → Manufacturing Orders</b>. The list opens on To Do plus "Today &amp; Tomorrow", grouped by Section and day. Older open MOs are hidden: remove the "Today &amp; Tomorrow" filter to see them (all 6,899 open MOs on odoo-e are older than 30 days).</li>
+      <li>Open the MO. Check Product, Quantity, Batch Size and Batch Qty, Section, Source.</li>
+      <li><b>Optional merge:</b> open <b>Manufacturing → Operations → Merge Manufacturing Orders</b>. Pick <b>Schedule Date</b>, <b>Finished Goods Location</b> and <b>Section</b> (or tick <b>Select All Sections</b>). Click <b>Merge</b>.</li>
+    </ol>
+    <p><b>What a merge really does.</b> For each product with two or more matching MOs, Odoo creates a <i>new</i> MO with the total quantity and the earliest start date, marks it Merged, and <i>cancels</i> the originals with the note "This production has been merge in &lt;new MO&gt;". Only MOs whose Start date falls on that day (your timezone), whose destination is the chosen location, that have a Section, and that were not merged before, are included. On success the window just closes, with no summary.</p>
+    <div class="callout warn">
+      <b>What this means for you after a merge</b>
+      <ul>
+        <li>The indent's Manufacturing Orders button now shows only the cancelled originals. Find the real MO by searching its product and date.</li>
+        <li>The new MO has no Batch Qty and is not marked as reserved or requested. Click <b>Check Availability &amp; Reserve</b> again before requesting material.</li>
+        <li>If material was already requested on the originals, do not request it again for the merged MO.</li>
+        <li>The Mfg Consumption Report leaves out every merged MO.</li>
+      </ul>
+    </div>
+    <p>A merge stops completely, merging nothing, if any product's MOs are not all in the same state ("You can only merge manufacturing with the same state."), have extra components ("…with no additional components or by-products."), use different BoMs ("…of identical products with same BoM.") or different operation types ("…with the same operation type"). Merge Draft MOs before confirming any of them. Other messages: "Please select at least one section.", "No Manufacturing Orders found for the selected filters." and, from Actions → Merge on the list, "At least two unmerged Manufacturing Orders are required to merge."</p>
+    <ol start="4">
+      <li>Draft MOs can also be confirmed in bulk: tick them on the list and click <b>Confirm</b>, <b>Check Availability &amp; Reserve</b> or <b>Cancel</b> in the list header.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the MO with Status Draft, Source = the indent number(s), a Start date one day before the receiving date, and the Section filled.</p>
+
+    <h3><span class="step-num">2</span>Confirm and reserve</h3>
+    <ol>
+      <li>Click <b>Confirm</b>. Odoo reads the approved BoM and creates one component move per ingredient and one finished-goods move. Child MOs appear for made components that have the MTO route and are short.</li>
+      <li>Click <b>Check Availability &amp; Reserve</b>. Odoo reserves what Central Production holds, earliest expiry first (oldest batch first for FIFO products). It skips batches expired <i>as of the MO's date</i>, so an old MO can still reserve a batch that has expired since. Each component line ticks <b>Reserve &amp; Check Availability</b> and shows <b>Required Qty</b> = demand − reserved.</li>
+      <li>If every line is covered, go to step 4. If not, go to step 3.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> Status Confirmed. Component Status reads Available, or Not Available with a Required Qty on the short lines.</p>
+    <p><i>What this means for you:</i> the Reserve &amp; Check Availability tick box on each component can be ticked or unticked by hand. Do not touch it. Ticking it by hand lets you request material without reserving; unticking it sets Required Qty to 0. Required Qty is calculated only when you click the button, so after Unreserve or after editing Consumed it is out of date: click the button again. MOs confirmed before 3 Sep 2026 (all 3,388 open ones on odoo-e) have the tick off and must be reserved again before any material request.</p>
+
+    <h3><span class="step-num">3</span>Request missing material</h3>
+    <ol>
+      <li>Open <b>Manufacturing → Operations → MO Material Requirments</b>. It lists components of Confirmed MOs at production centres where you are an Allowed User, grouped by date and section. Columns: MO Schedule Date, Prod.Sect., On Hand (stock at Central Production, ignoring reservations, not store stock), MO line Prod., Required Qty, Parent Catg., MO Line Demand, MO Line Consumption, MO line UOM. A pivot view is also available. <b>Print PDF</b> prints total demand grouped Date → Section → Parent Category → Product; it does not show Required Qty or On Hand.</li>
+      <li>Search the product and click <b>Search Product for: …</b>. Tick the lines.</li>
+      <li>Click <b>Actions ⚙ → Create Material Request</b>. Set Source = Central Store stock and Destination = Central Production stock. The source must be a location that has a Material Request Operation Type, otherwise saving fails.</li>
+      <li><b>Check every Required Qty in the dialog.</b> When the same ingredient comes from several MOs, Odoo adds the first MO's shortfall and then the <i>full</i> demand of every other MO. Example: flour short by 2 on MO1 and fully covered on MO2 (demand 5) is proposed as 7. Correct it to 2. The "Total Demanded Qty" column is for information only. Lines left at 0 still appear on the transfer.</li>
+      <li>Click <b>Create Material Request</b>. Odoo creates one confirmed internal transfer, scheduled now, with you as Responsible, flags the lines as requested and downloads a Delivery Slip. Source Document reads like "(TG-CP/MO/58817, MACARONS), (TG-CP/MO/58618, MACARONS)" in no fixed order. The transfer is not linked to the MO: issuing it only puts stock into Central Production.</li>
+      <li>Wait for the store to issue it (Part D). Then click <b>Check Availability &amp; Reserve</b> on the MO again. Reservation is manual.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> a PDF downloads and a new transfer HYD-CS/INT/… in Waiting or Ready state, with the MO numbers as Source Document. The requested lines no longer accept a second request.</p>
+    <p>Do not click Start before requesting. A started MO leaves the requirements list.</p>
+
+    <h3><span class="step-num">4</span>Produce</h3>
+    <ol>
+      <li>Click <b>Start</b>. The MO goes to In Progress. Nothing is consumed yet.</li>
+      <li>Set <b>Quantity</b> to what is really being made. Equal to plan moves the MO to To Close.</li>
+      <li>Click <b>Generate Lot</b> for a batch-tracked product. The new batch gets its expiry from the product. On a single MO, Produce All generates the lot itself if you forget. Marking several MOs done from the list without lots fails with "You need to generate Lot/Serial Number(s) to mark as done some productions".</li>
+      <li>Correct <b>Consumed</b> on component lines if actual use differed from the recipe. Using more than Central Production holds is refused with the negative-stock message.</li>
+      <li>Click <b>Quality Checks → Pass</b>. Every MO gets exactly one check. <b>Fail</b> only records the failure: it does not stop production and does not create a quality alert. Raise an alert yourself from the MO if needed. The check can be done while the MO is still Confirmed.</li>
+      <li>Click <b>Produce All</b>. Components leave Central Production stock and the finished batch arrives there. The MO is Done.</li>
+      <li>If Consumed differs from the recipe, <b>Consumption Warning</b> appears: <b>Confirm</b> keeps your quantities, <b>Set Quantities &amp; Validate</b> resets them to the recipe, <b>Discard</b> goes back.</li>
+      <li>If you produced less than planned, <b>Create a Backorder</b> appears: <b>Create backorder</b> makes a new MO for the rest, <b>No Backorder</b> closes short, <b>Discard</b> goes back.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> Status Done, a batch number on the finished product, and the finished quantity added to Central Production stock.</p>
+    <p>Then send the finished goods to the store (Part F).</p>
+
+    <h3>Branches in Part C</h3>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Component Not Available</td><td>Required Qty shows the gap.</td><td>Material request (step 3). Store issues or buys.</td></tr>
+        <tr><td>Component is itself made</td><td>A Child MO exists.</td><td>Produce the child first. Do not ask procurement.</td></tr>
+        <tr><td>Request without reserving</td><td>"Please do Check Availability &amp; Reserve from the Manufacturing Order…"</td><td>Reserve on the MO first.</td></tr>
+        <tr><td>Line already requested</td><td>"Already Material Request created for this selected product - &lt;product&gt;"</td><td>Each line can be requested once. For more, use a manual transfer.</td></tr>
+        <tr><td>Lines from two sections or operation types</td><td>"Selected lines "Production Section." is not same" or "Selected lines "Operation Type" is not same"</td><td>One request per section and operation type.</td></tr>
+        <tr><td>Locations of another company</td><td>"Location '…' does not belong to your current company: …"</td><td>Switch company.</td></tr>
+        <tr><td>Nothing selected</td><td>"No Material Request line selected."</td><td>Tick lines first.</td></tr>
+        <tr><td>Source equals destination</td><td>"Source Location and the Destination Location should not be same."</td><td>Pick Central Store as source.</td></tr>
+        <tr><td>"Unable to find Wkhtmltopdf"</td><td>The slip failed. Nothing was created.</td><td>Store raises a manual transfer (Part D).</td></tr>
+        <tr><td>MO already started, material missing</td><td>The MO is not on the requirements list.</td><td>Manual transfer from store to production with the MO number as Source Document.</td></tr>
+        <tr><td>Store can supply only part</td><td>Required Qty stays above zero.</td><td>Produce what you can. The balance follows by transfer or purchase.</td></tr>
+        <tr><td>Produced less than planned</td><td>"Create a Backorder" on Produce All.</td><td>Backorder if the rest will follow. Otherwise No Backorder and tell the store. 2,082 MOs closed short without a backorder.</td></tr>
+        <tr><td>Produced more than planned</td><td>The MO accepts it, but the transfer to the store cannot carry more than the planned quantity.</td><td>Move the extra with a separate manual transfer. 5,075 MOs overproduced.</td></tr>
+        <tr><td>Consumed differs from the recipe</td><td>Consumption Warning dialog.</td><td>Confirm if the real usage is right.</td></tr>
+        <tr><td>Production quality fails</td><td>The check is marked Failed. Nothing is blocked and no alert is created. 38 MOs were completed with a failed check.</td><td>Do not send the batch. Raise a quality alert and write it off through Inv Adjustments with the reason "QC REJECTED".</td></tr>
+        <tr><td>Wrong or unwanted MO</td><td>Cancel is possible before Done. Its child MOs are <i>not</i> cancelled with it (47 orphaned children today).</td><td>Cancel the child MOs too, and tell the store. The indent line stays Approved.</td></tr>
+        <tr><td>Component quantity changed on an MO that has a child MO</td><td>The child's finished quantity line is rewritten, but the child MO's own quantity is not.</td><td>Change the child MO's quantity as well.</td></tr>
+        <tr><td>Finished goods must be taken apart</td><td>Manufacturing → Operations → <b>Unbuild Orders</b>.</td><td>Create an unbuild for the batch. Components return to stock.</td></tr>
+        <tr><td>Lock an MO against edits</td><td>Actions → Lock/Unlock on the MO form.</td><td>Use after Done if needed.</td></tr>
+        <tr><td>Multi-MO completion with a check pending</td><td>"You still need to do the quality checks!"</td><td>Record the checks first.</td></tr>
+        <tr><td>Scrap during production</td><td>Action → Scrap on the MO.</td><td>Record the loss with a reason.</td></tr>
+        <tr><td>Split a large MO</td><td>Actions → Split. Only Draft or Confirmed MOs: "Only manufacturing orders in either a draft or confirmed state can be split."</td><td>Use for separate shifts or ovens.</td></tr>
+        <tr><td>Recipe missing or unapproved</td><td>The indent could not be sent.</td><td>BoM creator sends it. Manufacturing Administrator approves it.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Other MO screens</h3>
+    <ul>
+      <li><b>MO Consumption</b> lists component lines of all non-cancelled MOs with demand and consumption, for yield review. Its Print PDF is empty for Done MOs.</li>
+      <li><b>Actions on the MO list:</b> Merge, Split, Mark as Done, Unreserve, Unplan orders, Plan based on Components Availability, Internal Transfer to store.</li>
+      <li><b>Actions on the MO form:</b> Print Labels, Lock/Unlock, Scrap, Quality Check.</li>
+      <li><b>Unbuild Orders</b> reverse a finished batch into components. 73 exist.</li>
+      <li><b>Mfg Consumption Report</b> (Harleys Reports → Inventory Reports): compares required against actual consumption per production centre. Production Centers, Product Category and Production Section must all be chosen before it loads. Statuses: Match, Over, Under, Unexpected. It excludes merged MOs.</li>
+    </ul>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="issue">
+    <h2>8. Part D — Store issues material, and the shortage decision</h2>
+    <p><b>Who:</b> Central Store. <b>When:</b> day D+1 morning.</p>
+    <ol>
+      <li>Open the request <b>HYD-CS/INT/…</b>. Find it under Inventory → Transfers, by Source Document or Central Store location. Its Responsible is the production lead.</li>
+      <li>Click <b>Check Availability &amp; Reserve</b>. Odoo reserves earliest expiry first (oldest first for FIFO products) and fills Batch, Batch Qty and Expiry. For batch products, type quantities in <b>Batch Qty</b>; Trans Qty follows it.</li>
+      <li>Change the batch with <b>Batch → Add</b> if needed. Only existing batches can be chosen here. If someone else took the batch meanwhile, "Some batches were fully claimed by someone else" appears.</li>
+      <li>Click <b>Confirm</b>. Stock moves from Central Store to Central Production. Then the production lead clicks <b>Check Availability &amp; Reserve</b> on the MO, because the issue does not reserve the MO by itself.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the transfer in Done state. In Inventory → Reporting → Stock, the batch now sits at Central Production.</p>
+    <h3>Manual request (fallback)</h3>
+    <p>Inventory → Operations → Transfers → Internal → <b>New</b>. Operation Type = Central Store Internal Transfers. Destination = Central Production stock. Source Document = the MO number. <b>Add a Product</b>, quantity, <b>Save</b>, <b>Mark as Todo</b>, then continue from step 2.</p>
+
+    <h3>The shortage decision</h3>
+<pre>
+Store reservation short?
+├─ No  → Confirm the issue.
+└─ Yes → Is the item on the Manufacture route?
+         ├─ Yes → It is made, not bought. Produce it (child MO or its own MO).
+         └─ No  → Is the batch expired?
+                  ├─ Yes → Write it off in Inv Adjustments, then treat as short.
+                  └─ No  → Issue what exists, then:
+                           ├─ Buy it              → Purchase flow (Part E)
+                           └─ Another state's store has it → inter-company transfer
+</pre>
+    <p>Partial issue: set Batch Qty to what exists, click Confirm, then <b>Confirm &amp; Validate</b> in Quantity Mismatch. On Create Backorder? choose <b>Create Backorder</b> if the rest will follow, or <b>No Backorder</b>.</p>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="po">
+    <h2>9. Part E — The Purchase Order process, end to end</h2>
+    <p><b>Who:</b> Procurement or Central Store raises it. The named approvers (CPO, Accounts Head, CFO) approve External POs by amount. The Central Store receives it. Accounts bill it.</p>
+
+    <h3>What triggers a PO</h3>
+    <ul>
+      <li><b>Material shortage</b> found in Part D, or a dispatch leg that cannot be reserved.</li>
+      <li><b>Replenishment:</b> Inventory → Operations → Replenishment. The truck icon (<b>Order</b>) on a bought product creates a draft RFQ with the suggested quantity, if the product has a vendor. Rarely used: only 7 POs ever came from it.</li>
+      <li><b>Routine buying</b> for daily or weekly vendor deliveries. This is how almost all POs are raised (2,265 by hand).</li>
+    </ul>
+
+    <h3><span class="step-num">1</span>Create the RFQ</h3>
+    <ol>
+      <li>Open <b>Purchase → Orders → Requests for Quotation</b>. On some servers this menu is labelled "(DON'T USE THIS) Requests for Quotation"; it is the same menu, and the only one that shows draft RFQs. It lists POs in every state. The <b>Purchase Orders</b> menu shows only confirmed orders.</li>
+      <li>Click <b>New</b>, or open the RFQ that Replenishment made.</li>
+      <li>Fill <b>Vendor</b>. Pick an <i>approved</i> vendor: Odoo does not stop you ordering from a Draft or Rejected one. New vendors cannot be created from this field.</li>
+      <li>Fill <b>Purchase type</b>, which is required: <b>Purchase Order (External PO)</b> for outside vendors, or <b>Internal Transfer (Internal PO)</b> for buying from another Harleys state. It matters: amount approvals apply only to External POs, the GRN Shelf Life report shows only External POs, and the Returnable Items report uses Internal POs.</li>
+      <li>Fill <b>Purchase Category</b>, which is required. It decides whether approval is needed (step 2).</li>
+      <li>Check <b>Deliver To</b> is the city's Central Store receipt type. It decides where goods arrive and which vendor outlet is used.</li>
+      <li>Add lines: product, quantity, unit price. Prices come from the vendor pricelist. Taxes come from the product. <i>What this means for you:</i> when the PO is confirmed, Odoo adds this vendor and price to the product's vendor pricelist if the vendor was not there yet, so a wrong price can become the future default.</li>
+      <li>Click <b>Save</b>. The Draft "Send RFQ" button is hidden, but "Send RFQ" (after printing) and "Send PO" (after confirmation) still appear and do email the vendor. <b>Print</b> moves the RFQ to "RFQ Sent".</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the RFQ with a P0… number and Status RFQ. It is listed under Requests for Quotation, not under Purchase Orders.</p>
+
+    <h3 id="po-approval"><span class="step-num">2</span>Confirm and approve</h3>
+    <p>Two separate approval systems apply. The first, Studio approval rules, is the one that matters in practice.</p>
+    <h4>a. Amount approvals (Studio rules)</h4>
+    <p>They apply when Purchase type is <b>External PO</b> and Purchase Category is Raw Material, Packaging, CapEx, Maintenance, Consumables, Services or IT. The amount is the PO total <i>including tax</i>.</p>
+    <table>
+      <thead><tr><th>PO total</th><th>Approvers, in order</th></tr></thead>
+      <tbody>
+        <tr><td>₹1 – ₹1,00,000</td><td>CPO</td></tr>
+        <tr><td>₹1,00,001 – ₹5,00,000</td><td>CPO, then Accounts Head</td></tr>
+        <tr><td>₹5,00,001 – ₹10,00,000</td><td>CPO, then CFO</td></tr>
+        <tr><td>Above ₹10,00,000</td><td>CPO, then CFO</td></tr>
+      </tbody>
+    </table>
+    <ol>
+      <li>Click <b>Confirm Order</b> (Purchase Manager, on the form) or tick the RFQ in the <b>list</b> and use <b>Actions → Confirm RFQ</b> (any purchase user; this action is not in the form's menu).</li>
+      <li>If approval is needed, Odoo shows "An approval is missing" ("Approvals missing" when several are confirmed) and the PO stays an RFQ. The first approver gets a <b>Grant Approval</b> To-Do.</li>
+      <li>The approver opens the PO and approves it on the Confirm Order button's approval widget. If the approver clicks Confirm Order, their own level is approved automatically. The next level is asked only after the lower one approves.</li>
+      <li>When all levels have approved, confirm again.</li>
+    </ol>
+    <p><i>What this means for you:</i> a user who is not a Purchase Manager never sees the approval widget, only the "Approvals missing" notice; ask the approver. Semi Finished, Festive &amp; Promotional Merchandise and every Internal PO need no approval. Approvals stay valid if the amount is edited later; they are wiped only if the PO is cancelled and set back to RFQ. Do not use To-Do messages ("Please approve") instead of the approval widget: they approve nothing.</p>
+    <h4>b. Native approval level (per company)</h4>
+    <table>
+      <thead><tr><th>Who confirms</th><th>How</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>Purchase Manager</td><td><b>Confirm Order</b> button</td><td>Purchase Order at once</td></tr>
+        <tr><td>Purchase User</td><td><b>Actions → Confirm RFQ</b> from the list</td><td>To Approve if the company needs approval. Otherwise Purchase Order.</td></tr>
+        <tr><td>Purchase Manager, PO in To Approve</td><td><b>Approve Order</b></td><td>Purchase Order</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>Company</th><th>Approval level</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td>TS, KA, AP</td><td>Two-step, from ₹0</td><td>Every PO from a non-manager needs approval.</td></tr>
+        <tr><td>MH</td><td>Two-step, from ₹1</td><td>Every priced PO needs approval.</td></tr>
+        <tr><td>HARLEYS INDIA PRIVATE LIMITED</td><td>Two-step, from ₹5,000</td><td>Only POs at or above ₹5,000 need approval.</td></tr>
+        <tr><td>NCR, Foundation, Group, Projects</td><td>One-step</td><td>Confirm RFQ confirms directly.</td></tr>
+      </tbody>
+    </table>
+    <p>In practice the native level rarely applies: every warehouse and procurement login is a Purchase Manager and confirms directly. "To Approve" has been reached only twice.</p>
+    <p>On confirmation the PO is <b>locked</b>, appears under Purchase Orders, and Odoo creates the receipt <b>HYD-CS/IN/…</b>. To change a confirmed PO, a Purchase Manager clicks <b>Unlock</b>, edits, then <b>Lock</b>. A reduced quantity reduces the receipt. Re-lock after editing: 104 POs were left unlocked.</p>
+    <h4>c. Cancelling a PO</h4>
+    <ul>
+      <li>A locked PO cannot be cancelled: "Unable to cancel purchase order(s): … You must first unlock them." Unlock first.</li>
+      <li>A PO with a posted or pending bill cannot be cancelled: "…You must first cancel their related vendor bills."</li>
+      <li>A PO <i>can</i> be cancelled after goods were received. Open receipts are cancelled; a done receipt stays, with the note "The purchase order … this receipt is linked to was cancelled." Return those goods separately.</li>
+      <li>Cancel → <b>Set to Draft</b> wipes all approvals; the PO must be approved again.</li>
+    </ul>
+
+    <h3><span class="step-num">3</span>Place the order with the vendor</h3>
+    <p><b>Ordinary vendor:</b> the buyer shares the PO by phone, message, PDF (Print) or <b>Send PO</b>. Automatic delivery reminders do not go out (their job is off), even though 749 POs have the reminder ticked. <b>Actions → Send Reminder</b> on the form emails the vendor by hand.</p>
+    <p><b>Integrated vendor (Hyperpure):</b></p>
+    <ol>
+      <li>On the confirmed PO click <b>E-Transfer</b>. From the Purchase Orders list you can send up to 50 POs of one vendor and one company together; the list button shows only when every selected PO can be sent and you did not use "select all". POs of vendors without integration are silently dropped.</li>
+      <li>The review shows each line with Vendor Sub-units, Current Price and Synced Price. The first view uses the saved pricelist. Click <b>Refresh Prices / Preview</b> for a live check. Prices are before tax, per vendor sub-unit; any difference above 0.005 counts as a mismatch. If any PO in the batch has a problem, Confirm E-Transfer is hidden for the whole batch.</li>
+      <li>If prices differ, update the PO. Or a Purchase Manager ticks <b>Accept live vendor prices for mismatched lines</b>. Those lines then go without a price lock, and the vendor charges its own price.</li>
+      <li>Optional: set <b>Delivery Slot</b> (11 fixed windows, 6 am – 8 am to 1 pm – 3 pm). Leave it blank unless you know the vendor's slot: a wrong slot gets the order rejected. The PO's expected arrival date is never sent; Hyperpure sets its own.</li>
+      <li>Check <b>Vendor Outlet (auto)</b>. If the warehouse maps to several vendor outlets, choose one in <b>Vendor Outlet</b>.</li>
+      <li>Click <b>Confirm E-Transfer</b>. The PO shows Submitted, Rejected or Outcome Unknown.</li>
+      <li>Vendor updates arrive automatically and are logged in the chatter: Placed → Completed → Dispatched → Delivered, or Cancelled. Each update overwrites <b>Vendor Reference</b> with the vendor's order numbers. A late update for an earlier status is ignored. Delivered and Cancelled are final. A split order shows each vendor order number, and "PARTIAL" when they differ. An update can resolve "Outcome Unknown".</li>
+      <li>To cancel, a Purchase Manager clicks <b>Request Vendor Cancellation</b> and confirms "Request cancellation of every eligible vendor split order? Confirmed cancellations cannot be undone." The button appears only after the vendor has reported the order as Placed, and disappears once it is Completed or Dispatched. The result shows per vendor order as requested, unknown, rejected or confirmed.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> Status Submitted on the PO, and later a chatter note for each vendor update such as "Vendor webhook: order … -&gt; DISPATCHED".</p>
+    <table>
+      <thead><tr><th>E-Transfer state</th><th>Meaning</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td>Not Transferred</td><td>Not sent yet.</td><td>E-Transfer when ready.</td></tr>
+        <tr><td>Submission In Progress — Verify Before Retry</td><td>Sent, no answer yet.</td><td>Do not resend. Check with the vendor.</td></tr>
+        <tr><td>Submitted</td><td>Vendor accepted.</td><td>Wait for delivery.</td></tr>
+        <tr><td>Rejected</td><td>Vendor refused, reason shown.</td><td>Fix and E-Transfer again.</td></tr>
+        <tr><td>Outcome Unknown — Reconcile with Vendor</td><td>Network or server failure mid-send.</td><td>Reconcile with the vendor before any retry.</td></tr>
+        <tr><td>Cancelled by Vendor</td><td>All vendor orders cancelled.</td><td>Re-order or cancel the PO.</td></tr>
+      </tbody>
+    </table>
+    <p>Once a vendor submission exists, vendor, company, currency, Deliver To, the order lines and dates, and the vendor outlet are locked on the PO ("This PO has a vendor submission. Reconcile it with the vendor before changing its order details."). Cancel is <i>not</i> blocked, so cancel with the vendor first. A vendor's "Delivered" status is not a receipt. The store must still receive the goods in Odoo.</p>
+    <div class="callout warn">
+      <b>E-Transfer status on odoo-e</b>
+      The integration is test-only: 4 POs were ever sent. The Hyperpure connection is not authenticated, so every E-Transfer fails with "Authenticate the vendor's connection in Connect first." The E-Transfer button also shows on 329 older Hyperpure POs that were ordered offline; pressing it would order again. Only HYD-KMP, HYD-ODM, HYD-NNK, HYD-APJ and HYD-CS are mapped to vendor outlets, and HYD-CS points to a test outlet.
+    </div>
+    <h4>Vendor price sync</h4>
+    <p>On the vendor form, a Purchase Manager clicks <b>Sync Vendor Prices</b>, chooses an Outlet and previews 1 to 500 mapped products. <b>Apply to Vendor Pricelist</b> overwrites the saved prices and vendor codes. Rows with quantity tiers, or changed since the preview, are skipped. It ends with "Vendor pricelist updated: … Existing purchase orders were not changed."</p>
+
+    <h3><span class="step-num">4</span>Receive the goods (GRN)</h3>
+    <ol>
+      <li><b>Who:</b> Central Store. Open <b>Inventory → Receipts</b>, or the <b>Receipt</b> smart button on the PO.</li>
+      <li>Quantities start at 0 on vendor receipts. Enter what arrived. For batch-tracked products, <b>Trans Qty</b> is read-only: type quantities in <b>Batch Qty</b> per batch.</li>
+      <li>For batch-tracked products click <b>Add batch...</b>. Odoo searches existing batches of that product (up to 6 shown). To create a new one, type the vendor's batch number and, for expiry products, the expiry date (dd/MM/yy).
+        <ul>
+          <li>"Enter a batch number." — the number is empty.</li>
+          <li>"Expiry date is required for this product." — the product tracks expiry.</li>
+          <li>"Expiry date cannot be in the past."</li>
+        </ul>
+        <i>What this means for you:</i> if you type a batch number that already exists, Odoo reuses that batch with its old expiry and does not ask for a date. Check the expiry shown. The Expiry Date column on the receipt cannot be edited; a wrong expiry is fixed on the batch record (Inventory → Products → Lots/Serial Numbers).</li>
+      <li>Click <b>Quality Checks</b> and record Pass or Fail for each check. Fail only records the result: it does not stop the receipt and creates no alert. Raise one with <b>Actions → Quality Alert</b> and decide whether to return the goods.</li>
+      <li>Click <b>Confirm</b> (the receipt's Validate button is labelled Confirm). Odoo checks in this order: more than ordered is blocked; less than ordered asks Quantity Mismatch; an unrecorded quality check stops with "You still need to do the quality checks!"; then the backorder question.</li>
+      <li>If less arrived, <b>Quantity Mismatch</b> appears. Click <b>Confirm &amp; Validate</b>. Then choose <b>Create Backorder</b> if the rest will come, or <b>No Backorder</b> to close the shortfall.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the receipt in Done state, the batches with expiry dates under Detailed Operations, and on the PO the Received column filled.</p>
+    <p>Goods are now in Central Store stock. The waiting issue or dispatch can be reserved.</p>
+    <p><i>What this means for you:</i> validate receipts one at a time. Validating several from the list skips the over-receipt block and the mismatch question; 129 PO lines were over-received that way. Some outlets (VIJ-BPM, VIJ-LBT, VIJ-GTR, NCR-WAZ) receive directly from vendors and have no quality check.</p>
+
+    <h3><span class="step-num">5</span>After receipt</h3>
+    <ul>
+      <li><b>Vendor bill:</b> Accounts create the bill from the PO list or upload it. Products billed on received quantities can be billed only after the receipt. See "Vendor bills" below.</li>
+      <li><b>Return:</b> for rejected goods, click <b>Return</b> on the done receipt, choose quantities, validate. Accounts raise a debit note.</li>
+    </ul>
+
+    <h3 id="replenish">Replenishment: reorder rules, minimum and maximum, and routes</h3>
+    <p>Replenishment tells the store what to buy or produce so that stock does not run out. Every reorder rule on odoo-e is <b>manual</b>. Odoo never orders by itself. It only suggests quantities, and a person clicks Order.</p>
+    <table>
+      <thead><tr><th>Central Store</th><th>Active reorder rules</th><th>With a Min above zero</th></tr></thead>
+      <tbody>
+        <tr><td>HYD-CS</td><td>211</td><td>126</td></tr>
+        <tr><td>MUM-CS</td><td>184</td><td>102</td></tr>
+        <tr><td>BLR-CS</td><td>183</td><td>105</td></tr>
+        <tr><td>PUN-CS</td><td>163</td><td>93</td></tr>
+        <tr><td>NCR-CS</td><td>93</td><td>93</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>Route on the product</th><th>Active products</th><th>What Order creates</th></tr></thead>
+      <tbody>
+        <tr><td>Buy</td><td>698</td><td>A draft RFQ to the product's first vendor. 261 of these products have no vendor, so nothing can be ordered for them.</td></tr>
+        <tr><td>Manufacture</td><td>434</td><td>An MO</td></tr>
+        <tr><td>HYD-CS Manufacturing via HYD-CP</td><td>426</td><td>An MO at HYD-CP whose finished goods go straight to the Hyderabad Central Store. Hyderabad only, and never used yet.</td></tr>
+        <tr><td>Replenish on Order (MTO)</td><td>406</td><td>Demand passes straight to Buy or Manufacture instead of using stock</td></tr>
+      </tbody>
+    </table>
+    <ol>
+      <li>Open <b>Inventory → Operations → Replenishment</b>. The list shows products whose forecast is below Min, with <b>On Hand</b>, <b>Forecast</b>, <b>Min</b>, <b>Max</b> and <b>To Order</b>.</li>
+      <li>Filter by the Central Store location. Check <b>Route</b> and <b>Vendor</b> on each line.</li>
+      <li>Change <b>To Order</b> if needed.</li>
+      <li>Click the truck icon, <b>Order</b>, on one line. Or tick several lines and click <b>Order</b> in the header.</li>
+      <li>For Buy lines, open the new RFQ from Requests for Quotation (source "Manual Replenishment"), add Purchase type and Purchase Category, and continue from step 2 of this Part. For Manufacture lines, the MO appears in Manufacturing.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the line leaves the list, or its To Order drops to zero, and the Forecast rises. A draft RFQ, or an MO, exists with the replenishment as its source.</p>
+    <p>"Snooze" hides a line for a while. Deleting a reorder rule stops the suggestions for that product.</p>
+
+    <h3 id="bills">Vendor bills: how Harleys bills</h3>
+    <p>Accounts bill against the PO. 1,115 active products use "On received quantities". Only 3 use "On ordered quantities"; 26 have no policy and behave as received quantities. So a PO can normally be billed only for what the store has received.</p>
+    <table>
+      <thead><tr><th>Confirmed POs by billing status</th><th>Count</th></tr></thead>
+      <tbody>
+        <tr><td>Fully Billed</td><td>1,649</td></tr>
+        <tr><td>Waiting Bills</td><td>283</td></tr>
+        <tr><td>Nothing to Bill</td><td>179</td></tr>
+      </tbody>
+    </table>
+    <ol>
+      <li><b>Who:</b> Accounts. After the receipt is validated the PO's billing status is <b>Waiting Bills</b>. Before that it is <b>Nothing to Bill</b>.</li>
+      <li>Open <b>Purchase → Orders → Purchase Orders</b>, tick the PO and click <b>Create Bills</b> in the list header. There is no Create Bill button on the PO form in Odoo 19; the form has <b>Upload Bill</b> (attach the vendor's PDF) and a <b>Bill Matching</b> smart button.</li>
+      <li>Enter the vendor's <b>Bill Reference</b> and <b>Bill Date</b>. Both are required. Compare with the paper invoice.</li>
+      <li>Click <b>Confirm</b> (Accounting Manager only) or use <b>Actions → Confirm Entries</b> on the bill list (Invoicing group). The bill posts and the PO shows Fully Billed.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the bill smart button on the PO shows 1, the bill is Posted, and the PO's billing status reads Fully Billed.</p>
+    <p>Posting is refused with:</p>
+    <ul>
+      <li>"The Bill Reference field is mandatory before posting the Vendor Bill."</li>
+      <li>"The Bill Date is mandatory before posting the Vendor Bill."</li>
+      <li>"Bill Reference '…' already exists for vendor '…'." The check covers the same vendor in every company you can access, because vendors are shared across states.</li>
+    </ul>
+    <p>Credit notes are not checked. Backlog on odoo-e: 199 draft bills, 8 draft debit notes, and 263 fully received POs still Waiting Bills.</p>
+    <p>Alternatively, <b>Accounting → Vendors → Bills → New</b> and choose the PO in the auto-complete field. If the store received less, the bill covers only that. If goods were returned after billing, Accounts open the bill and click <b>Credit Note</b> to raise the debit note. 1,635 vendor bills and 62 debit notes are posted on odoo-e.</p>
+
+    <h3 id="intercompany">Moving stock between states (Internal PO)</h3>
+    <p>Each state is its own company. Stock moves between states by an <b>Internal PO</b>: a purchase from one Harleys company to another. Inter-company rules are switched on for the TS, KA, AP, MH and NCR companies. When one of them confirms a PO to another, Odoo creates the matching sale order in the supplier company.</p>
+    <p>This section was traced from the settings and the existing records, not run live.</p>
+    <ol>
+      <li><b>Buying state, Procurement:</b> create an RFQ. Vendor = the supplying company, for example "HARLEYS INDIA PRIVATE LIMITED-TS". Purchase type = <b>Internal Transfer (Internal PO)</b>. Deliver To = your Central Store receipts.</li>
+      <li>Confirm and approve it as any PO.</li>
+      <li>Odoo creates a sale order S… in the supplying company in <b>Draft</b>. It is created by the system user for that company's Central Store. 285 of the 298 sale orders on odoo-e were made this way.</li>
+      <li><b>Supplying state, Central Store:</b> switch to that company. Open <b>Sales → Orders → Orders</b>, find the S… with the PO number as reference, check quantities, click <b>Confirm</b>.</li>
+      <li>Open the <b>Delivery</b> smart button, the XXX-CS/OUT/… transfer. Click <b>Check Availability &amp; Reserve</b>, check batches, click <b>Validate</b>.</li>
+      <li><b>Buying state, Central Store:</b> open the receipt on the PO. Delivery-to-receipt sync is on, so the batches and quantities sent follow onto it. Do the quality checks and click <b>Validate</b>.</li>
+      <li>Invoices between the companies are not created automatically. Accounts raise the sale invoice and the bill by hand.</li>
+    </ol>
+    <p>Details: the generated sale order always uses the supplying company's set warehouse (TS → HYD-CS, KA → BLR-CS, MH → MUM-CS even when Pune supplies, AP → VIJ-CS, NCR → NCR-CS). 29 such sale orders are still Draft and need confirming. The reverse also works: a sale order to a sister company would create a PO there, though it has never been used.</p>
+    <p class="must-see"><b>Must see:</b> the delivery in the supplying company Done, the receipt in the buying company Done, and the stock visible at the buying Central Store.</p>
+    <div class="callout warn">
+      <b>An Internal PO to a warehouse contact does nothing on the other side</b>
+      124 Internal POs use a contact such as "TG-HYD-Central Store" as vendor. That contact is not a company, so no sale order is created. The supplying store must then create its delivery by hand, and nothing links the two. Some Internal POs even name outside vendors (Hyperpure, HARLEY COFFEE LLP). Use the Harleys company, not a warehouse contact or outside vendor, as vendor of an Internal PO.
+    </div>
+
+    <h3>Other purchase screens</h3>
+    <ul>
+      <li><b>PO form additions:</b> Vendor Transfer State, Vendor Order Status, Vendor Transfer Message, Vendor Orders, Vendor Outlet, Vendor Outlet (auto), Delivery Slot; line columns Vendor Product and Vendor Ref. Price; buttons Acknowledge and Upload Bill.</li>
+      <li><b>Purchase Agreements</b> is installed and visible but unused (0 agreements).</li>
+      <li><b>Purchase → Reporting</b> is for Purchase Managers only.</li>
+      <li><b>Harleys Reports → Inventory Reports:</b> GRN Shelf Life Report (shelf life in days at receipt, External POs only, last 7 days by default, no warning flag), Expiry Report (batches expiring within 45 days), Receipt - Issue Report By Central Store, Reconciliation of Returnable Items.</li>
+    </ul>
+
+    <h3>Branches in Part E</h3>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>"I ordered but cannot see the PO"</td><td>It is still an RFQ, often waiting for approval.</td><td>Look in Requests for Quotation. Check the approval widget, then confirm.</td></tr>
+        <tr><td>"An approval is missing" / "Approvals missing"</td><td>Studio approval rules apply.</td><td>Ask the CPO (and the Accounts Head or CFO for larger POs) to approve, then confirm again.</td></tr>
+        <tr><td>Purchase Category empty</td><td>Save is refused.</td><td>Choose the category.</td></tr>
+        <tr><td>Vendor not approved</td><td>Nothing stops the PO.</td><td>Ask Accounts to approve the vendor first.</td></tr>
+        <tr><td>Confirm Order button missing</td><td>Only Purchase Managers see it.</td><td>Go to the list, tick the RFQ, use Actions → Confirm RFQ.</td></tr>
+        <tr><td>PO stuck in To Approve</td><td>The company needs approval.</td><td>Purchase Manager clicks Approve Order.</td></tr>
+        <tr><td>More received than ordered</td><td>"Received quantity cannot exceed the expected quantity. Please correct the received quantity before validating this receipt:" with one line per product.</td><td>Receive the ordered quantity. Raise a new PO for the extra.</td></tr>
+        <tr><td>Less received</td><td>Quantity Mismatch, then backorder question.</td><td>Backorder if the rest is coming.</td></tr>
+        <tr><td>Vendor sends the rest later</td><td>A backorder receipt waits.</td><td>Validate it on arrival.</td></tr>
+        <tr><td>Quality check fails</td><td>Recorded as Failed only. The receipt can still be validated.</td><td>Reject at the door (receive less), or return after receipt. Raise Actions → Quality Alert. Credit note on the bill.</td></tr>
+        <tr><td>Expired or short-life goods</td><td>A past expiry is refused when creating a new batch. Short shelf life is not flagged anywhere at receipt.</td><td>Check the expiry at the door. Review the GRN Shelf Life Report and Expiry Report.</td></tr>
+        <tr><td>Existing batch number typed</td><td>Old batch reused with its old expiry.</td><td>Check the expiry, or use a distinct number.</td></tr>
+        <tr><td>E-Transfer: "Authenticate the vendor's connection…"</td><td>Integration not ready.</td><td>Admin fixes the vendor integration.</td></tr>
+        <tr><td>E-Transfer: "Only approved purchase orders can be transferred."</td><td>The PO is still an RFQ or To Approve.</td><td>Confirm and approve first.</td></tr>
+        <tr><td>E-Transfer: whole-quantity error</td><td>Quantity does not convert to whole vendor units.</td><td>Change the quantity.</td></tr>
+        <tr><td>E-Transfer: POs of two vendors</td><td>"The selected orders belong to more than one vendor (…). Select purchase orders for one vendor at a time."</td><td>Send one vendor at a time.</td></tr>
+        <tr><td>E-Transfer: two companies, or more than 50</td><td>"Select purchase orders from one company per batch." / "Review at most 50 purchase orders per batch."</td><td>Split the batch.</td></tr>
+        <tr><td>E-Transfer: outlet mapping</td><td>"The outlet dataset must map warehouse '…' exactly once.", "…maps warehouse '…' to more than one outlet - select a specific outlet on the PO.", "The outlet must match the PO's receiving warehouse."</td><td>Choose Vendor Outlet, or ask an admin to fix the mapping.</td></tr>
+        <tr><td>E-Transfer: order changed after review</td><td>"The order or mappings changed since review. Refresh the review before sending."</td><td>Refresh Prices / Preview, then send.</td></tr>
+        <tr><td>E-Transfer: price correction returned</td><td>"Vendor returned a price correction. Open a fresh review."</td><td>Close and reopen E-Transfer.</td></tr>
+        <tr><td>E-Transfer interrupted</td><td>"Transfer interrupted. Check PO status and Connect logs before retrying."</td><td>Check with the vendor before resending.</td></tr>
+        <tr><td>Cancel a PO</td><td>Unlock first. Not possible while a bill exists. Possible even after a receipt. Not blocked by a vendor submission.</td><td>Request Vendor Cancellation first for E-Transfer POs, cancel the bill if any, unlock, Cancel, return received goods.</td></tr>
+        <tr><td>Several RFQs to one vendor</td><td>Actions → Merge RFQs on the list, Invoicing group only.</td><td>Merge before confirming.</td></tr>
+        <tr><td>Stock needed from another state</td><td>Internal PO to the other company.</td><td>Follow "Moving stock between states" above.</td></tr>
+        <tr><td>No way to create a bill</td><td>The PO form has no Create Bill button, and Nothing to Bill until goods are received.</td><td>Validate the receipt, then use Create Bills on the Purchase Orders list.</td></tr>
+        <tr><td>Bill reference already used</td><td>"Bill Reference '…' already exists for vendor '…'."</td><td>Check whether the bill was already entered, perhaps in another state.</td></tr>
+        <tr><td>Replenishment suggests nothing</td><td>No reorder rule, or forecast above Min.</td><td>Create a rule, or raise the RFQ by hand.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="fg">
+    <h2>10. Part F — Finished goods back to the store</h2>
+    <p><b>Who:</b> Production lead creates it. Central Store confirms it. <b>When:</b> D+1 evening.</p>
+    <ol>
+      <li>On the MO list tick the <b>Done</b> MOs of one section. Click <b>Actions ⚙ → Internal Transfer to store</b>.</li>
+      <li>Set Source = Central Production stock and Destination = Central Store stock. Click create. Odoo makes one confirmed transfer <b>HYD-CP/INT/…</b> on the source location's Production Transfer Operation Type, with the <i>planned</i> quantities (read-only in the dialog), and downloads a Delivery Slip.</li>
+      <li><b>Store:</b> open it. Correct <b>Batch Qty</b> if actual production was lower. Click <b>Confirm</b>. More than planned is blocked, so overproduction must go on a separate manual transfer.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the finished-goods transfer HYD-CP/INT/… in Done state, and the fresh batch at Central Store stock.</p>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>MO not Done</td><td>"Selected Manufacturing Orders is not in "Done" state"</td><td>Finish the MO first.</td></tr>
+        <tr><td>Two sections selected</td><td>"Selected lines "section" is not same"</td><td>One transfer per section.</td></tr>
+        <tr><td>Already sent</td><td>"Already Material Request created for this selected product"</td><td>Each MO goes once.</td></tr>
+        <tr><td>Wkhtmltopdf error</td><td>Nothing created.</td><td>Manual transfer: Central Production Internal Transfers, destination Central Store, Source Document = MO. Enter the actual quantity.</td></tr>
+        <tr><td>Similar product names</td><td>A wrong product can be picked on a manual transfer.</td><td>Match the exact product on the MO.</td></tr>
+        <tr><td>MO was merged</td><td>Select the new merged MO, not the cancelled originals.</td><td>Search by product and date.</td></tr>
+        <tr><td>Nothing selected</td><td>"No Manufacturing Order selected."</td><td>Tick Done MOs first.</td></tr>
+        <tr><td>Produced more than planned</td><td>The dialog uses the planned quantity, and the store cannot receive more.</td><td>Second manual transfer for the extra.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="dispatch">
+    <h2>11. Part G — Dispatch to the outlet</h2>
+    <p><b>Who:</b> Central Store. <b>When:</b> D+2 early.</p>
+    <ol>
+      <li>Open leg 1 from the indent's <b>Internal Transfers</b> smart button. It is the Store → Transit transfer.</li>
+      <li>Click <b>Check Availability &amp; Reserve</b>. Expired batches are skipped. Partly Available means short.</li>
+      <li>Check batches and quantities. Use <b>Batch → Add</b> to change a batch.</li>
+      <li>Click <b>Confirm</b>. If short, click <b>Confirm &amp; Validate</b>, then <b>No Backorder</b>.</li>
+      <li>Goods are now in transit. For batch-tracked products, leg 2 is automatically filled with the same batches and quantities. Products without batches follow normal reservation.</li>
+      <li>Optional: <b>Create e-Waybill / Challan</b> for the vehicle.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> leg 1 in Done state. Open leg 2: it is Ready, with the same batches and quantities already filled in.</p>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Item short in store</td><td>Partly Available.</td><td>Send what exists. Buy or produce the rest if the outlet still needs it.</td></tr>
+        <tr><td>Line added on leg 1</td><td>The same line is added to leg 2.</td><td>Nothing extra.</td></tr>
+        <tr><td>Demand changed on one leg</td><td>The linked move on the other leg changes too. This mirroring applies to every linked move in Odoo, not only indent legs.</td><td>Nothing extra.</td></tr>
+        <tr><td>Indent has more than two transfers (partial approvals, backorders)</td><td>Odoo may pair the wrong transfers: batches are not copied to leg 2, and the over-receipt check falls back to Demand.</td><td>Check leg 2's batches by hand before the outlet receives. 1,829 indents have more than two transfers.</td></tr>
+        <tr><td>Short dispatch with Create Backorder</td><td>A new leg 1 waits with the same indent number. Close does not handle it.</td><td>Prefer No Backorder unless the rest really follows.</td></tr>
+        <tr><td>Batch taken by someone else meanwhile</td><td>Warning "Some batches were fully claimed by someone else".</td><td>Re-check and pick another batch.</td></tr>
+        <tr><td>Negative-stock error</td><td>The batch is not really in that location.</td><td>Choose a batch that is. Correct stock by count.</td></tr>
+        <tr><td>Cancel a transfer</td><td>Confirm Transfer Cancellation dialog.</td><td>Confirm only if the delivery is truly not happening.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="receive">
+    <h2>12. Part H — Outlet receipt and quality check</h2>
+    <p><b>Who:</b> Outlet. <b>When:</b> D+2 on arrival.</p>
+    <ol>
+      <li>Open the indent and click <b>Receipt</b>. Open the Transit → Outlet transfer.</li>
+      <li>Click <b>Quality Checks</b>. Open each check and click <b>Pass</b>, or Fail for a bad item.</li>
+      <li>Count the load. Lower <b>Batch Qty</b> only if less arrived. Validate this receipt on its own, not together with others from the list, or the over-receipt and mismatch checks are skipped.</li>
+      <li>Click <b>Confirm</b>. If short, <b>Confirm &amp; Validate</b>, then <b>No Backorder</b>. If you choose Create Backorder, a new leg 2 waits; there are already 1,073 such backorders open, and Close never clears them.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> leg 2 in Done state. On the indent, Received Qty equals what arrived and Internal Transfer Status lists both legs as Done.</p>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>More counted than dispatched</td><td>Blocked per product total (not per batch) against what leg 1 dispatched, or against Demand if Odoo cannot find the done leg 1.</td><td>Receive only what was sent. Tell the store.</td></tr>
+        <tr><td>Less arrived</td><td>Receive the real quantity. The gap stays in transit.</td><td>Store investigates with the Dispatch-Delivery Recon Report.</td></tr>
+        <tr><td>Exception activity on the receipt</td><td>The store dispatched short.</td><td>Receive what came.</td></tr>
+        <tr><td>Damaged item</td><td>Fail on the check records the failure only. No alert is created and nothing is blocked.</td><td>Receive it, then write it off through Inv Adjustments with the reason "Transport Damage" or "Damaged".</td></tr>
+        <tr><td>Outlet user lacks store rights</td><td>Odoo retries the validation with system rights.</td><td>Nothing extra.</td></tr>
+      </tbody>
+    </table>
+
+    <h3>How the indent's numbers are calculated</h3>
+    <ul>
+      <li><b>Supplied Qty</b> = everything that has left the Central Store's stock location on Done transfers whose Source Document is this indent number.</li>
+      <li><b>Received Qty</b> = everything that has arrived in the outlet's stock location on those transfers.</li>
+      <li>Backorders count, because they keep the indent number. <b>Returns do not</b>, because their source is "Return of …".</li>
+      <li>Both figures update only when one of those transfers is validated.</li>
+      <li><b>Fill Rate</b> on the lines list follows the <b>Fill Rate Type:</b> selector above the list: "Supply/Demand (S/D)" (default), "Received/Demand (R/D)" or "Received/Supplied (R/S)".</li>
+    </ul>
+    <h3>Dispatch-Delivery Recon Report</h3>
+    <p>Harleys Reports → Inventory Reports → <b>Dispatch-Delivery Recon Report</b> (Inventory User). Filter by Warehouses and Sent Date. Each dispatch shows one status: Not Received, Partially Received, Short Receipt, Excess Receipt, Likely Misdirected, Matched or Fully Received. By default only unresolved rows show. The <b>In-Transit Inventory</b> report shows what sits in transit by product and batch; it has no indent column.</p>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="returns">
+    <h2>13. Returns</h2>
+    <p>Every return is made with the <b>Return</b> button on a transfer that is already Done. Odoo creates a new transfer back the way the goods came, with Source Document "Return of …". <i>What this means for you:</i> the indent's Internal Transfers button does <b>not</b> show returns, and returns do not change the indent's Received Qty or Fill Rate. Find returns under Inventory → Transfers by searching "Return of" and the leg name.</p>
+
+    <h3><span class="step-num">1</span>Store returns goods to a vendor</h3>
+    <p><b>Who:</b> Central Store. <b>When:</b> a quality failure, a wrong item or damaged goods after the receipt was validated.</p>
+    <ol>
+      <li>Open the done receipt XXX-CS/IN/…, from the PO's Receipt smart button or Inventory → Receipts.</li>
+      <li>Click <b>Return</b>. Set the quantity to return on each line, and zero on the rest.</li>
+      <li>Click <b>Return</b> in the dialog. Odoo creates XXX-CS/OUT/… from Central Store stock to Vendors.</li>
+      <li>Click <b>Check Availability &amp; Reserve</b>. Check the batch is the one being returned. Click <b>Confirm</b>. Vendor returns use the store's Delivery Orders type and, unlike internal transfers, cancel without any confirmation question.</li>
+      <li>Tell Accounts. If the PO was not billed yet, the bill will cover only what was kept. If it was billed, they raise a <b>Credit Note</b> on the bill.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the return in Done state, the PO's Received quantity reduced, and the stock gone from Central Store.</p>
+    <p>For a failure found at the door, do not validate the receipt at all. Fail the quality check, lower the received quantity, and choose No Backorder.</p>
+
+    <h3><span class="step-num">2</span>Outlet returns goods to the Central Store</h3>
+    <p>This takes <b>two returns</b>, because the delivery went in two legs. Both must be done, or the goods stay in transit.</p>
+    <ol>
+      <li><b>Outlet:</b> open the indent and click <b>Internal Transfers</b>. Open the done leg 2, the Transit → Outlet transfer.</li>
+      <li>Click <b>Return</b>. Enter the quantities going back. Click <b>Return</b>.</li>
+      <li>A transfer from outlet stock to Inter-company transit is created. Reserve it, check batches, click <b>Validate</b>. The goods are now in transit.</li>
+      <li><b>Central Store:</b> open the same indent's done leg 1, the Store → Transit transfer.</li>
+      <li>Click <b>Return</b>. Enter the quantities that physically arrived back. Click <b>Return</b>.</li>
+      <li>A transfer from Inter-company transit to Central Store stock is created. Click <b>Validate</b>.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> both returns Done (find them by searching "Return of" under Inventory → Transfers) and the goods back in Central Store stock. In the In-Transit Inventory report, the returned batches no longer appear in transit.</p>
+    <div class="callout warn">
+      <b>Most outlet returns stop halfway</b>
+      On odoo-e, 137 outlet-to-transit returns are done (and 88 more are open), but only 27 transit-to-store returns are done. The rest of the returned goods still sit in transit. The store must finish the second return whenever an outlet sends goods back.
+    </div>
+
+    <h3><span class="step-num">3</span>Production returns unused material to the store</h3>
+    <ol>
+      <li><b>Production lead:</b> open the done material issue HYD-CS/INT/….</li>
+      <li>Click <b>Return</b>. Enter the unused quantity. Click <b>Return</b>.</li>
+      <li>A transfer from Central Production stock back to Central Store stock is created. Validate it, or leave it for the store to confirm on arrival.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the return Done and the quantity back at Central Store.</p>
+
+    <h3>Branches in returns</h3>
+    <table>
+      <thead><tr><th>Situation</th><th>What happens</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Return more than was received</td><td>The Return dialog refuses it.</td><td>Return only the delivered quantity.</td></tr>
+        <tr><td>Batch not in stock any more</td><td>The negative-stock rule blocks validation.</td><td>Return the batch that is really there.</td></tr>
+        <tr><td>Return button missing</td><td>The transfer is not Done.</td><td>Correct the quantity before validating instead.</td></tr>
+        <tr><td>Goods written off, not returned</td><td>No return needed.</td><td>Use Inv Adjustments with a reason.</td></tr>
+        <tr><td>Return cancelled by mistake</td><td>The cancel confirmation dialog appears first.</td><td>Create a new return from the original transfer.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="close">
+    <h2>14. Part I — Close the indent</h2>
+    <ol>
+      <li>Check the indent: every transfer and MO in the status fields reads Done or Cancelled. Close does not check this for you.</li>
+      <li>Click <b>Close</b>. The <b>Confirm Indent Closure</b> dialog says: "You are about to permanently close this Indent Request. What will happen? Status will be changed to Closed. All associated indent lines will be marked as Closed. No further modifications will be allowed. Please ensure all manufacturing, transfers and approvals have been completed before continuing."</li>
+      <li>Click <b>Yes, Close Request</b>. The password stored on the indent is checked against the template; you do not retype it. If the template password has changed, update Enter Password first.</li>
+      <li>The header and all lines become <b>Closed</b>. The indent leaves the Active list.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> Status Closed. The indent disappears from the default list and appears again when the Active filter is removed.</p>
+    <p><i>What this means for you:</i> Close only changes statuses. Open transfers and backorders stay open and can still be validated afterwards, and they still update Received Qty. Cancel any leftover transfer you do not want before closing.</p>
+    <p><b>Automatic close:</b> the job "Indent Request: Close requests by received quantity" runs every 4 hours when active. It closes Approved indents whose every line has Received Qty ≥ Demand. It sets only the header, so lines stay Approved (256 indents closed by the job look like this). It is switched off on odoo-e and last ran on 27 Aug. Switched on today it would close nothing: none of the 380 Approved indents is fully received. A short delivery is never auto-closed and must be closed by hand.</p>
+    <h3>Indents that cannot be closed</h3>
+    <p>Close appears only on Approved indents, and Delete only on Draft ones. These indents are stuck and need an administrator:</p>
+    <ul>
+      <li>Sent indents where only some lines were approved (12 today). Approve the rest to unlock Close.</li>
+      <li>Sent indents whose lines are all approved but the header never changed (3).</li>
+      <li>Sent indents with no lines (14), and Sent indents never approved (148).</li>
+    </ul>
+    <p>Closed indents are hidden by the Active filter. Remove the filter to find them.</p>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="writeoffs">
+    <h2>15. Write-offs and the audit trail</h2>
+    <h3><span class="step-num">1</span>Write off stock (Inv Adjustments)</h3>
+    <p>Use this for expired, damaged, failed or lost goods at any site. Harleys renamed Odoo's "Scrap" to <b>Inv Adjustments</b>.</p>
+    <ol>
+      <li>Open <b>Inventory → Adjustments → Inv Adjustments</b>. A second menu, Manufacturing → Operations → Inv Adjustments, shows the same records but without the location filter; prefer the Inventory one.</li>
+      <li>Click <b>New</b>. Pick the <b>Source Location</b>; only your own sites are offered, and there is no default.</li>
+      <li>Pick the product, quantity and, for batch products, the <b>Batch</b> (required).</li>
+      <li>Pick the <b>Inv Adj Location</b>: Scrap, Inventory adjustment, or a Consumption location.</li>
+      <li>Pick the <b>Inv Adj Reason</b>, which is required: Expired, wastage, Damaged, Consumed, FUNGUS, R&amp;D, Transport Damage, Calibration Error, QC REJECTED, REJECTED DUE TO WEIGHT, Lost or Yield.</li>
+      <li>Click <b>Validate</b>, or tick several and click <b>Validate All</b>.</li>
+    </ol>
+    <p class="must-see"><b>Must see:</b> the line Done and the stock gone from the source location. From an MO, Actions → Scrap opens the same form, and the reason is required there too.</p>
+    <p>474 draft Inv Adjustments older than 30 days are waiting on odoo-e. A draft changes nothing until validated.</p>
+
+    <h3><span class="step-num">2</span>Who did what: the audit trail</h3>
+    <ul>
+      <li>Every chatter entry on indents, MOs, BoMs, products, transfers and POs ends with "— Logged by &lt;employee&gt;", taken from the identity you gave at sign-in.</li>
+      <li>Changes to indent lines appear on the indent. Changes to MO component and finished lines appear on the MO. Changes to BoM lines appear on the BoM. Changes to product variants appear on the product.</li>
+      <li>Pop-up wizards (approval, material request, transfer to store, merge) are not logged themselves; only the records they create or change are.</li>
+      <li>A line's old and new Demand is stored but cannot be viewed on screen.</li>
+    </ul>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="rules">
+    <h2>16. Transfer rules that apply everywhere</h2>
+    <table>
+      <thead><tr><th>Rule</th><th>Applies to</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td>No over-receipt</td><td>All internal and incoming transfers, validated one at a time</td><td>Quantity above demand blocks validation. On the outlet leg it compares each product's total with what leg 1 dispatched. Skipped when several transfers are validated together from a list.</td></tr>
+        <tr><td>Mismatch warning</td><td>All internal and incoming transfers, validated one at a time</td><td>Quantity below demand asks Confirm &amp; Validate or Go back. Skipped in bulk validation.</td></tr>
+        <tr><td>No negative stock</td><td>Internal and transit locations</td><td>Refuses any move that would take a batch below zero. Exceptions: Inter-company transit and BLR-ARK/Stock allow negatives. No product or category does.</td></tr>
+        <tr><td>Receipts start at zero</td><td>Vendor receipts</td><td>Quantities must be entered.</td></tr>
+        <tr><td>Batch creation</td><td>Vendor receipts and MO Generate Lot</td><td>Transfers can only pick existing batches.</td></tr>
+        <tr><td>Expiry</td><td>Batch-tracked products with expiry</td><td>Batches expired at the operation's date are not reserved. New batches cannot have a past expiry.</td></tr>
+        <tr><td>Removal order</td><td>Reservation</td><td>Earliest expiry first, except 59 FIFO products (oldest batch first).</td></tr>
+        <tr><td>Quality gates</td><td>Central Store receipts, production, outlet receipt</td><td>Validation waits until every check is recorded. A Fail does not block.</td></tr>
+        <tr><td>Leg sync</td><td>Indent legs</td><td>Leg 1 done copies batch quantities to leg 2 (batch products only). A line added on one leg is added to the other.</td></tr>
+        <tr><td>Demand mirror</td><td>Every pair of linked moves</td><td>Changing Demand on one move changes its linked move: indent legs, and also parent and child MO moves.</td></tr>
+        <tr><td>Batch claimed warning</td><td>Any line with a batch, including MO components</td><td>"Some batches were fully claimed by someone else" when the batch was taken meanwhile.</td></tr>
+        <tr><td>Batch entry</td><td>Batch-tracked lines</td><td>Quantities go in Batch Qty; Trans Qty is read-only.</td></tr>
+        <tr><td>Cancel confirmation</td><td>Internal transfers</td><td>Cancel asks for confirmation.</td></tr>
+        <tr><td>Location visibility</td><td>Users with warehouse restriction</td><td>Users see and pick only their warehouses' locations.</td></tr>
+        <tr><td>Reserve by hand</td><td>Every step of the chain</td><td>Click Check Availability &amp; Reserve at each site.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="branches">
+    <h2>17. Every possibility: branch map</h2>
+<pre>
+INDENT
+├─ Draft ─┬─ wrong password ................. get password, Verify again
+│         ├─ zero lines ..................... Delete and Continue
+│         ├─ produced item, no approved BoM . city head approves BoM, Send again
+│         └─ Send ─▶ Sent
+├─ Draft ─── duplicate ...................... keeps password, date, receiving date
+├─ Sent ──┬─ mistake ........................ Inventory Manager edits qty/date (not template, not delete)
+│         ├─ never approved ................. stuck: cannot close or delete
+│         ├─ some lines approved ............ Partial: indent stays Sent, extra transfer pair per run
+│         └─ all lines approved ─▶ Approved
+│              ├─ produced items ─▶ MO (pooled, batch-rounded)
+│              └─ every indent   ─▶ Leg 1 + Leg 2
+│
+MO
+├─ Confirm ─▶ Reserve ─┬─ all available ─────────────────────▶ Start ─▶ Produce
+│                      └─ short ─▶ Material Request ─▶ STORE ISSUE
+│                                  (wkhtmltopdf error / MO started ─▶ manual transfer)
+├─ child MO first where a component is made (needs MTO route)
+├─ Merge ─▶ new MO, originals cancelled ─▶ reserve again, indent link lost
+├─ Produce less ─▶ backorder or close short
+└─ Done ─▶ Internal Transfer to store (or manual) ─▶ Store confirms
+│
+STORE ISSUE
+├─ available ─▶ Confirm
+├─ expired batch ─▶ write off ─▶ short
+└─ short ─┬─ made item ─▶ produce
+          ├─ other state's store ─▶ inter-company transfer
+          └─ buy ─▶ PURCHASE
+│
+PURCHASE
+├─ RFQ (Replenishment or New) ─▶ Confirm
+│    ├─ External PO in an approval category ─▶ "approval is missing" ─▶ CPO (─▶ Accounts Head / CFO) ─▶ confirm again
+│    ├─ Purchase Manager: Confirm Order ─▶ PO
+│    └─ Purchase User: list Actions → Confirm RFQ ─┬─ approval needed ─▶ To Approve ─▶ Approve Order ─▶ PO
+│                                                  └─ one-step or below limit ─▶ PO
+├─ PO ─┬─ ordinary vendor ─▶ order offline
+│      └─ Hyperpure ─▶ E-Transfer ─┬─ price mismatch ─▶ fix PO or manager override
+│                                  ├─ Rejected ─▶ fix, resend
+│                                  ├─ Unknown ─▶ reconcile, never blind retry
+│                                  └─ Submitted ─▶ Placed ▸ Dispatched ▸ Delivered / Cancelled
+├─ Receipt ─┬─ full ─▶ Validate
+│           ├─ short ─▶ backorder or close
+│           ├─ over ─▶ blocked
+│           └─ QC fail (does not block) ─▶ alert by hand ─▶ Return ─▶ credit note
+├─ Return to vendor ─▶ Credit Note on the bill
+├─ Cancel ─▶ unlock ─▶ no bill allowed ─▶ received goods returned separately
+└─ Bill (Accounts): Purchase Orders list ─▶ Create Bills ─▶ reference + date ─▶ Confirm
+│
+DISPATCH ─┬─ full ─▶ Confirm
+          └─ short ─▶ Confirm &amp; Validate, No Backorder
+OUTLET ───┬─ full ─▶ Confirm
+          ├─ short ─▶ receive actual, recon report
+          └─ over ─▶ blocked
+RETURNS ──┬─ outlet ─▶ return leg 2 (to transit) ─▶ store returns leg 1 (to store)
+          └─ production ─▶ return material issue
+OTHER STATE ─▶ Internal PO ─▶ auto sale order ─▶ Confirm ─▶ Delivery ─▶ Receipt
+CLOSE ────┬─ manual Close (normal; leaves open transfers open)
+          └─ scheduled job (only if active, only if fully received)
+</pre>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="status">
+    <h2>18. Status reference</h2>
+    <table>
+      <thead><tr><th>Record</th><th>Statuses</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Indent</td><td>Draft → Sent → Approved → Closed</td><td>Approved is stored as "locked". Delete only in Draft, by the requester. Close only from Approved.</td></tr>
+        <tr><td>Indent line</td><td>Draft → Sent → Approved → Closed</td><td>Lines are approved individually. A new line takes the header's current state.</td></tr>
+        <tr><td>Vendor</td><td>Draft → Sent → Approved, or Rejected</td><td>Not enforced on POs.</td></tr>
+        <tr><td>Product, BoM</td><td>Draft → Sent → Approved, or Rejected</td><td>Active only when Approved.</td></tr>
+        <tr><td>Manufacturing Order</td><td>Draft → Confirmed → In Progress → To Close → Done, or Cancelled</td><td>Merged flag on the new MO after a merge; originals are Cancelled.</td></tr>
+        <tr><td>Transfer</td><td>Draft → Waiting → Ready → Done, or Cancelled</td><td>Leg 2 waits on leg 1.</td></tr>
+        <tr><td>Purchase Order</td><td>RFQ → RFQ Sent → To Approve → Purchase Order, or Cancelled</td><td>Locked is a flag on a confirmed PO, not a status. Only Purchase Order state is in the Purchase Orders menu.</td></tr>
+        <tr><td>PO billing</td><td>Nothing to Bill → Waiting Bills → Fully Billed</td><td>Shown on confirmed POs.</td></tr>
+        <tr><td>Vendor E-Transfer</td><td>Not Transferred → Submission In Progress → Submitted, Rejected, Outcome Unknown, Cancelled by Vendor</td><td>Integrated vendors only.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="messages">
+    <h2>19. Messages Odoo shows, and what to do</h2>
+    <table>
+      <thead><tr><th>Message</th><th>Where</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Invalid password for the selected outlet.</td><td>Indent Verify, Save, Send, Close</td><td>Type the template's current password into Enter Password.</td></tr>
+        <tr><td>Product '…' has already been added to this Indent Request. Duplicate products are not allowed.</td><td>Indent lines</td><td>Change the existing line.</td></tr>
+        <tr><td>You cannot delete this record in its current state. Only records in Draft state can be deleted.</td><td>Deleting an indent</td><td>Only Draft indents can be deleted.</td></tr>
+        <tr><td>You cannot delete this line because the parent Indent Request is not in Draft state.</td><td>Removing a line or changing the template after Send</td><td>Set the quantity instead.</td></tr>
+        <tr><td>Password and Re-Enter Password do not match.</td><td>Template</td><td>Type the same password twice.</td></tr>
+        <tr><td>For the '…' BOM missing contact your city head</td><td>Indent Send</td><td>Get the BoM approved.</td></tr>
+        <tr><td>No Indent Request Line</td><td>Indent Send</td><td>Add products.</td></tr>
+        <tr><td>Selected indent request line is in draft state.</td><td>Approval</td><td>Outlet sends first.</td></tr>
+        <tr><td>Selected indent request line is in locked state</td><td>Approval</td><td>Already approved.</td></tr>
+        <tr><td>Selected lines "Delivery From" location is not same</td><td>Approval</td><td>One store per run.</td></tr>
+        <tr><td>Location '…' does not belong to your current company: …</td><td>Approval, MO wizards</td><td>Switch to the right company.</td></tr>
+        <tr><td>Please provide the batch size for the product</td><td>Approval</td><td>Set Batch Size.</td></tr>
+        <tr><td>Please do Check Availability &amp; Reserve from the Manufacturing Order…</td><td>Create Material Request</td><td>Reserve on the MO.</td></tr>
+        <tr><td>Already Material Request created for this selected product - …</td><td>Material request, transfer to store</td><td>Already done once.</td></tr>
+        <tr><td>Selected lines "Production Section." is not same / Selected lines "Operation Type" is not same / Selected lines "section" is not same</td><td>MO wizards</td><td>One section and operation type at a time.</td></tr>
+        <tr><td>You can only merge manufacturing with the same state. (and the other "You can only merge…" messages)</td><td>Merge</td><td>Merge before confirming, same BoM and operation type.</td></tr>
+        <tr><td>No Manufacturing Orders found for the selected filters. / Please select at least one section.</td><td>Merge wizard</td><td>Check date, location and sections.</td></tr>
+        <tr><td>At least two unmerged Manufacturing Orders are required to merge.</td><td>Actions → Merge</td><td>Select two or more unmerged MOs.</td></tr>
+        <tr><td>Only manufacturing orders in either a draft or confirmed state can be split.</td><td>Split</td><td>Split before starting.</td></tr>
+        <tr><td>You need to generate Lot/Serial Number(s) to mark as done some productions</td><td>Mark as Done on several MOs</td><td>Generate lots on each MO.</td></tr>
+        <tr><td>Selected Manufacturing Orders is not in "Done" state</td><td>Transfer to store</td><td>Finish the MO.</td></tr>
+        <tr><td>Source Location and the Destination Location should not be same.</td><td>Both MO wizards</td><td>Fix the locations.</td></tr>
+        <tr><td>Unable to find Wkhtmltopdf on this system</td><td>Both MO wizards</td><td>Manual transfer. Admin installs wkhtmltopdf.</td></tr>
+        <tr><td>Received quantity cannot exceed the expected quantity. Please correct the received quantity before validating this receipt:</td><td>Any receipt or internal transfer</td><td>Lower the quantity.</td></tr>
+        <tr><td>Some batches were fully claimed by someone else</td><td>Any batch line</td><td>Pick another batch.</td></tr>
+        <tr><td>Enter a batch number. / Expiry date is required for this product. / Expiry date cannot be in the past.</td><td>New batch on a receipt</td><td>Fill the number and a future expiry.</td></tr>
+        <tr><td>Trans Qty DOES NOT match Demand</td><td>Any receipt or internal transfer</td><td>Confirm &amp; Validate if the lower quantity is real.</td></tr>
+        <tr><td>You cannot validate this stock operation because the stock level … would become negative</td><td>Any validation</td><td>Pick a batch that is really there.</td></tr>
+        <tr><td>You still need to do the quality checks!</td><td>MO, receipts</td><td>Complete the checks.</td></tr>
+        <tr><td>An approval is missing / Approvals missing</td><td>Confirming a PO</td><td>Get the Studio approvals.</td></tr>
+        <tr><td>Unable to cancel purchase order(s): … You must first unlock them.</td><td>Cancel PO</td><td>Unlock first.</td></tr>
+        <tr><td>…You must first cancel their related vendor bills.</td><td>Cancel PO</td><td>Cancel the bill first.</td></tr>
+        <tr><td>The Bill Reference field is mandatory before posting the Vendor Bill. / The Bill Date is mandatory before posting the Vendor Bill.</td><td>Posting a bill</td><td>Fill both.</td></tr>
+        <tr><td>Bill Reference '…' already exists for vendor '…'.</td><td>Posting a bill</td><td>Check for a duplicate bill.</td></tr>
+        <tr><td>Only approved purchase orders can be transferred.</td><td>E-Transfer</td><td>Confirm and approve the PO.</td></tr>
+        <tr><td>Authenticate the vendor's connection in Connect first.</td><td>E-Transfer</td><td>Admin authenticates the connection.</td></tr>
+        <tr><td>This order was sent or has an uncertain submission. Reconcile it before sending again.</td><td>E-Transfer</td><td>Check with the vendor.</td></tr>
+        <tr><td>Verify product base units / vendor SubUom conversions, then enable Vendor Units Verified in Vendor Integrations.</td><td>E-Transfer</td><td>Admin verifies units.</td></tr>
+        <tr><td>The PO currency must match the configured vendor price currency.</td><td>E-Transfer</td><td>Fix the PO currency.</td></tr>
+        <tr><td>Set one unambiguous Vendor Product Code for '…'. / Vendor Product Code must be an integer ProductNumber.</td><td>E-Transfer</td><td>Fix the vendor pricelist code.</td></tr>
+        <tr><td>… must have a positive whole quantity in vendor sub-units.</td><td>E-Transfer</td><td>Change the quantity.</td></tr>
+        <tr><td>None of the selected purchase orders have a vendor integration configured.</td><td>E-Transfer from list</td><td>Select integrated vendors only.</td></tr>
+        <tr><td>Only Purchase managers may change vendor integration settings.</td><td>Vendor form</td><td>Ask a Purchase Manager.</td></tr>
+        <tr><td>Review price differences…</td><td>E-Transfer</td><td>Fix prices or manager override.</td></tr>
+        <tr><td>This PO has a vendor submission. Reconcile it…</td><td>Editing a sent PO</td><td>Settle with the vendor first.</td></tr>
+        <tr><td>This employee is not authorized to use this account.</td><td>Shared login identity step</td><td>Admin adds you to the account.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="gaps">
+    <h2>20. Known gaps on the current database (odoo-e)</h2>
+    <ul>
+      <li><b>Auto-close job is off.</b> Close every indent by hand.</li>
+      <li><b>wkhtmltopdf is not installed.</b> Both MO transfer wizards fail. Use manual transfers.</li>
+      <li><b>Approval is Inventory Manager only.</b> The server action's group excludes the Indent Administrator. Indent Administrators without Inventory Manager cannot approve.</li>
+      <li><b>Central Store stock location is filed under HYD-AMB.</b> It shows as "HYD-AMB/Stock" twice. Pick the first. An admin should move it back under HYD-CS.</li>
+      <li><b>Store → Transit operation type was edited on 21 Sep</b> and repaired on 29 Sep. Leg 1 of indents approved in between may carry an APJ/MO name.</li>
+      <li><b>Confirm RFQ in the list Actions menu has no group.</b> Any purchase user can confirm. Approval rules still apply.</li>
+      <li><b>Outlet returns left in transit.</b> Only 27 transit-to-store returns are done against 137 done outlet returns.</li>
+      <li><b>124 Internal POs name a warehouse contact as vendor.</b> They create no sale order on the supplying side.</li>
+      <li><b>Screenshots are still to be captured</b> for every "Must see" check.</li>
+      <li><b>Two IND number counters.</b> Indents made while "HARLEYS GROUP" is the active company use a second counter (now IND00011). It will eventually repeat existing numbers, which would break every link that matches by indent number.</li>
+      <li><b>Outlet passwords are readable</b> by any Indent User through Export, are stored on each indent, and would be written to the chatter if changed.</li>
+      <li><b>The bulk "Indent Sent" action can reopen approved lines</b> and cause duplicate MOs and transfers.</li>
+      <li><b>Merged MOs lose their link to the indent</b>, start with no batch quantity, and can be requested twice.</li>
+      <li><b>Create Material Request over-proposes quantities</b> when one component comes from several MOs.</li>
+      <li><b>Child MO start dates</b> do not follow the parent; the code meant to align them never runs.</li>
+      <li><b>Bulk validation skips</b> the over-receipt and mismatch checks.</li>
+      <li><b>Quality Fail blocks nothing</b> at receipt, production or outlet.</li>
+      <li><b>Vendor approval is not enforced</b> on POs; 57 POs since August went to unapproved vendors.</li>
+      <li><b>E-Transfer button shows on 329 old Hyperpure POs</b>, risking a re-order; the connection is not authenticated.</li>
+      <li><b>Unfinished work:</b> 1,073 open leg-2 backorders, 380 Approved and 163 Sent indents older than 30 days, 6,899 open MOs older than 30 days, 474 draft Inv Adjustments, 199 draft vendor bills, 391 pending receipt checks.</li>
+      <li><b>Master-data gaps:</b> 2 made products without Batch Size, 144 without Section, 18 without an approved BoM; 261 bought products without a vendor; 87 expiry batches with no expiry date.</li>
+      <li><b>Legacy data:</b> 450 indent lines with Demand 0 (127 Approved, 319 Closed, 4 Sent) created zero-quantity moves; 176 indents contain the same product twice; 117 production batches were already expired when made and 1,280 have no expiry; 241 approved BoMs were edited after approval.</li>
+      <li><b>Operation type settings:</b> every Manufacturing and Central Store / Central Production internal type reserves manually and asks about backorders; internal types can only use existing batches. In Mumbai, the CS and CP internal types default to each other's stock.</li>
+    </ul>
+  </section>
+
+  <!-- ===================================================== -->
+  <section id="checklist">
+    <h2>21. Checklists</h2>
+    <h3>One indent, start to finish</h3>
+    <ul>
+      <li>Correct company and outlet template. Password verified.</li>
+      <li>Receiving date and all demands checked. Zero lines removed. Sent.</li>
+      <li>Store approved the lines. MOs and both legs exist.</li>
+      <li>MOs merged if needed (before confirming), confirmed and reserved. Required Qty checked in the request dialog. Material issued, or purchased and received, then MO reserved again.</li>
+      <li>Produced, batch generated, quality passed, Produce All.</li>
+      <li>Finished goods transferred to store and confirmed with actual quantity.</li>
+      <li>Leg 1 reserved, batches checked, confirmed.</li>
+      <li>Leg 2 quality passed, actual quantity received, confirmed.</li>
+      <li>Leftover transfers and backorders cancelled or completed. Indent closed.</li>
+      <li>Any outlet return completed in both steps.</li>
+    </ul>
+    <h3>One purchase, start to finish</h3>
+    <ul>
+      <li>Shortage confirmed and item is bought, not made.</li>
+      <li>Vendor is Approved. RFQ with Purchase type, Purchase Category, Central Store receipt type, prices.</li>
+      <li>Studio approvals granted where needed (CPO, then Accounts Head or CFO), then confirmed. PO locked.</li>
+      <li>Ordered with the vendor, or E-Transferred and Submitted.</li>
+      <li>Received one receipt at a time, with batches, expiry and quality checks. Backorder decided.</li>
+      <li>Returns and bill handed to Accounts.</li>
+      <li>Bill created from the Purchase Orders list (Create Bills), Bill Reference and Bill Date entered, confirmed by Accounts.</li>
+    </ul>
+  </section>
+
+  <footer>
+    User guide — Harleys Odoo 19 Enterprise. Built on "Indent Request — Complete User Guide".
+  </footer>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>
