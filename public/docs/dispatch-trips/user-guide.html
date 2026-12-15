@@ -62,7 +62,7 @@
       <thead><tr><th>Role</th><th>Who</th><th>Device</th><th>Set up once in Odoo</th></tr></thead>
       <tbody>
         <tr><td><b>Warehouse lead</b></td><td>The CS person who plans the day's vehicles</td><td>Harley's app, <b>Dispatch</b> tab; Odoo for the desk work</td><td>Inventory › Configuration › Dispatch › <b>Dispatch Crew</b>, role Lead, hub = their warehouse</td></tr>
-        <tr><td><b>Driver</b></td><td>An own driver with a login, or a rental driver without one</td><td>Own driver: app, <b>My trip</b>. Rental driver: the <b>driver link</b> in any browser</td><td>Own driver: Dispatch Crew, role Driver. Rental driver: nothing, only his name and phone on the trip</td></tr>
+        <tr><td><b>Driver</b></td><td>An own driver with a login, or a rental driver without one</td><td>Own driver: app, <b>My trip</b>. Rental driver: the <b>driver link</b> in any browser</td><td>Own driver: Dispatch Crew, role Driver. Rental driver: Dispatch Crew too, kind Rental, by name and phone only (no employee, no login), kept automatically the first time the lead types them on a trip</td></tr>
         <tr><td><b>Helper</b></td><td>The store helper riding on the vehicle</td><td>App, <b>My trip</b></td><td>Dispatch Crew, role Helper</td></tr>
         <tr><td><b>Outlet lead</b></td><td>Receives the goods at the outlet</td><td>App, GRN / POD-Ack as today</td><td>Already an ACK Employee of the outlet</td></tr>
         <tr><td><b>Outlet lead, sending</b></td><td>Sends goods from their outlet to another outlet</td><td>App, a <b>Dispatch</b> tab appears next to the GRN tabs</td><td>Dispatch Crew, role Lead, hub = their <b>outlet</b> warehouse</td></tr>
@@ -144,7 +144,7 @@
     </figure>
     <ul>
       <li><b>Vehicle number:</b> type the plate. A rental plate Odoo does not know yet is created on the spot. Tick <b>Rental</b> when it is one.</li>
-      <li><b>Driver:</b> pick an own driver, or type the rental driver's <b>name and phone</b>. The phone is what the link is shared to.</li>
+      <li><b>Driver:</b> start typing. A known name, own or rental, is suggested and fills the phone. A new name is a rental driver: type the phone too, and the pair is kept in Dispatch Crew in the background, so the next trip finds them. The phone is what the link is shared to. Own drivers and helpers are added to Dispatch Crew in Odoo.</li>
       <li><b>Helpers:</b> pick from the crew. With a long crew list, type two or three letters to narrow it.</li>
       <li><b>Live tracking:</b> the crew's phone shares its position every few minutes while on route.</li>
       <li><b>Save.</b> The vehicle and the crew can be changed any time until <b>Dispatch</b>, on the app or in Odoo.</li>
@@ -392,6 +392,7 @@
       <tbody>
         <tr><td><b>Dispatch Crew</b></td><td>Every lead, driver and helper, their role and the hubs they serve. Drivers: licence number and expiry.</td></tr>
         <tr><td><b>Vehicles</b></td><td>Own vehicles with their size (20 ft, 10 ft, 8 ft). Rentals can be created from the app when they arrive.</td></tr>
+        <tr><td><b>Dispatch Crew</b> › kind</td><td><i>Harley's</i>: an employee with a login. <i>Rental</i>: a rented vehicle's driver by name and phone, no employee record; filter <i>Rental Drivers</i>. The trip form's <i>Rental Driver On Record</i> picks one and fills the name and phone.</td></tr>
         <tr><td><b>Warehouses</b> › <i>Also Delivers For</i></td><td>A hub that serves another company's outlets (HR-CS serves Delhi and UP).</td></tr>
         <tr><td><b>Operation Types</b> › <i>Dispatch Planner</i></td><td>The transfer types that belong on a trip at each hub (Stock → Transit, Delivery Orders).</td></tr>
         <tr><td><b>Settings</b> › Dispatch</td><td>Loading window and return cut-off, geofence radius, unsigned-POD minutes, ping interval and retention, the driver link address.</td></tr>
