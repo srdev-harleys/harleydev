@@ -1,6 +1,14 @@
 {
   "documents": [
     {
+      "title": "Dispatch & Delivery Trips — App, Driver Link and Odoo",
+      "description": "Every vehicle leaving a central store is a numbered Trip: the warehouse lead plans and dispatches it on the app, the driver records Start, Arrived, Departing and Back at the hub from a web link, the outlet signs as today, and Odoo keeps the timeline, positions and the POD-Ack comparison.",
+      "updated": "2026-12-15",
+      "userGuide": "dispatch-trips/user-guide.html",
+      "developerGuide": "dispatch-trips/developer-guide.html",
+      "testingGuide": "dispatch-trips/testing-guide.html"
+    },
+    {
       "title": "Batch/Lot Tracking on the Operations Grid",
       "description": "How Batch, Batch Qty and Expiry Date work across Indent, Inventory, Purchase and Sales — one shared screen, four business flows, and only one place a brand-new batch is ever minted.",
       "updated": "2026-07-27",

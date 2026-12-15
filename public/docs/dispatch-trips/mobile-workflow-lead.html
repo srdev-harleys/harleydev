@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dispatch on the Harley's app — Warehouse Lead workflow</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+  <a class="back-link" href="user-guide.html">&larr; Back to the Dispatch &amp; Delivery Trips guide</a>
+  <header class="doc-head">
+    <p class="eyebrow">Mobile Workflow — Warehouse Lead</p>
+    <h1>Dispatch on the Harley's app: the Warehouse Lead</h1>
+    <p class="dek">Screen by screen, what the warehouse (CS) lead does on the phone from "a vehicle is coming" to "it is back". Every screenshot is from the app; the button names are exact.</p>
+    <div class="meta">
+      <span><b>Device</b> Harley's app, Dispatch tab, on the hub's phone</span>
+      <span><b>Login</b> an employee listed in Dispatch Crew as <b>Lead</b> for this hub</span>
+      <span><b>Companion</b> <a href="mobile-workflow-driver.html">the Driver workflow</a></span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Steps</b>
+    <ol>
+      <li><a href="#s1">Open the Dispatch tab</a></li>
+      <li><a href="#s2">Create the trip from a route plan</a></li>
+      <li><a href="#s3">Know the trip screen</a></li>
+      <li><a href="#s4">Assign the vehicle and the crew</a></li>
+      <li><a href="#s5">Adjust the stops</a></li>
+      <li><a href="#s6">Start loading, loading done</a></li>
+      <li><a href="#s7">Share the link with the driver</a></li>
+      <li><a href="#s8">Dispatch (clear the trip)</a></li>
+      <li><a href="#s9">While the vehicle is on route</a></li>
+      <li><a href="#s10">Recording for a driver without a phone</a></li>
+      <li><a href="#s11">The return</a></li>
+      <li><a href="#s12">Do and don't</a></li>
+    </ol>
+  </nav>
+
+  <section id="s1">
+    <h2>1. Open the Dispatch tab</h2>
+    <figure class="shot">
+      <video controls preload="metadata" poster="media/dispatch-walkthrough-poster.jpg" src="media/dispatch-walkthrough.mp4"></video>
+      <figcaption><b>dispatch-walkthrough.mp4</b> — screen recording of one trip end to end: the warehouse lead on the app (new trip, assign, loading, share link, dispatch), the driver on the link (Start, Arrived, Departing, Back at the hub), then the lead's view on route and the trip under Done. About 3 minutes, no sound.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip-list.png" alt="Screenshot: the Dispatch tab with Open and Done, the search box, trip cards and the + Trip button">
+      <div class="placeholder">Screenshot: Dispatch tab — Open / Done, search, trip cards, + Trip</div>
+      <figcaption><b>app-trip-list.png</b> — <b>Open</b> lists today's and tomorrow's trips that are not finished; <b>Done</b> the returned and cancelled ones. Each card: trip number, status chip, plate, day, crew, alerts and "delivered x / y".</figcaption>
+    </figure>
+    <ul>
+      <li>The <b>search box</b> finds a trip by number, plate, crew name, day or state, also offline on the saved list.</li>
+      <li>The <b>cloud icon</b> at the top shows whether queued taps have been sent.</li>
+      <li>A red <b>alerts</b> chip on a card means something needs you: late dispatch, overdue return, unsigned receipt, arrival far from the outlet.</li>
+    </ul>
+  </section>
+
+  <section id="s2">
+    <h2>2. Create the trip from a route plan</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-new-trip.png" alt="Screenshot: the New trip sheet with Today / Tomorrow and the route plans with their stop counts">
+      <div class="placeholder">Screenshot: New trip sheet</div>
+      <figcaption><b>app-new-trip.png</b> — tap <b>+ Trip</b>, pick the day and the route plan, then <b>Create trip</b>. Nothing else is asked here.</figcaption>
+    </figure>
+    <ol>
+      <li>Tap <b>+ Trip</b>.</li>
+      <li>Choose <b>Today</b> or <b>Tomorrow</b>. Plan tomorrow's trips the evening before; the vehicle details can come later.</li>
+      <li>Choose the <b>route plan</b>. Its stops, ETAs and the usual vehicle and driver come with it. Choose <b>Blank</b> only for a one-off run, and add the stops yourself (step 5).</li>
+      <li>Tap <b>Create trip</b>. The trip opens with its number, for example <b>HYD-CS/TRIP/00019</b>.</li>
+    </ol>
+  </section>
+
+  <section id="s3">
+    <h2>3. Know the trip screen</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip.png" alt="Screenshot: a planned trip with vehicle, driver, helper, plan times, Assign and Share link, the counters, the stops and the Start loading button">
+      <div class="placeholder">Screenshot: Trip screen, planned</div>
+      <figcaption><b>app-trip.png</b> — top to bottom: trip number and status, plate, driver (with a call button), helpers, plan times, <b>Assign</b> and <b>Share link</b>, the five counters, the stops in planned order, and the one action that is next.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip-stops.png" alt="Screenshot: the lower part of the trip screen with the stop list, the Add stops button and the Timeline">
+      <div class="placeholder">Screenshot: Trip screen, lower part</div>
+      <figcaption><b>app-trip-stops.png</b> — under the stops: <b>Add stops</b> (only while the trip is at the hub) and the <b>Timeline</b>.</figcaption>
+    </figure>
+    <ul>
+      <li>Top bar: <b>share icon</b> sends the trip's details as plain text to anyone (outlets, the CS head); <b>refresh</b> reloads.</li>
+      <li>The <b>action bar</b> at the bottom always shows the next step only: Start loading → Loading done → Dispatch.</li>
+    </ul>
+  </section>
+
+  <section id="s4">
+    <h2>4. Assign the vehicle and the crew</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-assign.png" alt="Screenshot: the Assign sheet with vehicle number, driver, phone, helpers, live tracking and note">
+      <div class="placeholder">Screenshot: Assign sheet</div>
+      <figcaption><b>app-assign.png</b> — "Harley's own vehicle" and "Harley's driver" appear under the fields when the plate and the name are known to Odoo.</figcaption>
+    </figure>
+    <ol>
+      <li>Tap <b>Assign</b>.</li>
+      <li><b>Vehicle number</b>: type the plate. A rental plate that Odoo does not know yet is created when you save; tick <b>Rental</b>.</li>
+      <li><b>Driver</b>: start typing an own driver's name and pick him, or type a rental driver's name and his <b>Phone</b>. The phone is where the link goes.</li>
+      <li><b>Helpers</b>: pick from the crew. Type two or three letters to narrow a long list.</li>
+      <li><b>Live tracking</b>: on, if the crew's phone should share the vehicle's position on route.</li>
+      <li><b>Note for the crew</b>, then <b>Save</b>.</li>
+    </ol>
+    <div class="callout">
+      <b>Until Dispatch, everything here can change</b>
+      A rental's plate is often known only when the vehicle turns up. Create the trip early and assign the plate and the driver when it arrives. Dispatch is refused until a vehicle and a driver are set.
+    </div>
+  </section>
+
+  <section id="s5">
+    <h2>5. Adjust the stops</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-add-stops.png" alt="Screenshot: the Add stops sheet with the searchable outlet list and tick boxes">
+      <div class="placeholder">Screenshot: Add stops sheet</div>
+      <figcaption><b>app-add-stops.png</b> — only this hub's outlets are offered. Tick, then <b>Add n</b>.</figcaption>
+    </figure>
+    <ul>
+      <li><b>Add stops</b> under the list: search by outlet name, code or city, tick the outlets, tap <b>Add</b>. They go to the end of the plan, and the day's transfers to them come along.</li>
+      <li>To take a stop off, open it and tap <b>Remove</b>. Only a stop still to visit can be removed.</li>
+    </ul>
+  </section>
+
+  <section id="s6">
+    <h2>6. Start loading, loading done</h2>
+    <ol>
+      <li>When loading begins, tap <b>Start loading</b>. The first time the app asks for location: choose <b>While using the app</b>.</li>
+      <li>Optional, per stop: open the stop and tap <b>Loaded</b> with the number of packages.</li>
+      <li>When the vehicle is loaded, tap <b>Loading done</b>.</li>
+    </ol>
+    <p>Meanwhile the store validates the transfers in Odoo as today. The trip never does that.</p>
+  </section>
+
+  <section id="s7">
+    <h2>7. Share the link with the driver</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-share-link.png" alt="Screenshot: the Share link chooser listing the driver, the helper and Someone else">
+      <div class="placeholder">Screenshot: Share the trip link with… driver / helper / someone else</div>
+      <figcaption><b>app-share-link.png</b> — pick who it is for, then the phone's own share sheet opens: WhatsApp, SMS or any other app.</figcaption>
+    </figure>
+    <ul>
+      <li>Tap <b>Share link</b> (or, after Dispatch, <b>Share link with the driver</b> in the action bar).</li>
+      <li>Choose the <b>driver</b>, a <b>helper</b> or <b>Someone else</b>. The choice is only noted on the Timeline.</li>
+      <li>Send it with whichever app the driver uses. The message explains the four taps: Start, Arrived, Departing, Back at the hub.</li>
+      <li>Own drivers and helpers with the app do not need the link: the trip is under their Dispatch tab.</li>
+    </ul>
+  </section>
+
+  <section id="s8">
+    <h2>8. Dispatch (clear the trip)</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-dispatch-confirm.png" alt="Screenshot: the Dispatch confirmation naming the vehicle, the driver and the helpers">
+      <div class="placeholder">Screenshot: "Dispatch HYD-CS/TRIP/…?" confirmation</div>
+      <figcaption><b>app-dispatch-confirm.png</b> — read the vehicle and crew once more, then <b>Dispatch</b>.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip-cleared.png" alt="Screenshot: the trip screen after Dispatch, with 'Cleared, waiting for the driver to tap Start', Share link with the driver and the Record the start myself fallback">
+      <div class="placeholder">Screenshot: Trip screen, cleared to leave</div>
+      <figcaption><b>app-trip-cleared.png</b> — after Dispatch the lead's job is done until the vehicle is back. The trip goes <i>On route</i> when the <b>driver</b> taps Start.</figcaption>
+    </figure>
+    <ul>
+      <li>Tap <b>Dispatch</b> and confirm. The vehicle and crew are now locked.</li>
+      <li>Refused with a message if loading is not done, or if the vehicle or the driver is missing.</li>
+      <li>Do <b>not</b> tap <b>Record the start myself</b> unless the driver has neither the link nor the app (step 10).</li>
+    </ul>
+  </section>
+
+  <section id="s9">
+    <h2>9. While the vehicle is on route</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip-onroute.png" alt="Screenshot: an on-route trip with actual times, 'Vehicle seen' with a Map button, the At the outlet card and the stops in delivery order">
+      <div class="placeholder">Screenshot: Trip screen, on route</div>
+      <figcaption><b>app-trip-onroute.png</b> — <b>Actual</b> times, <b>Where</b> the vehicle was last seen with a <b>Map</b> button, the outlet it is at now, then the stops: to deliver first, done below.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-timeline.png" alt="Screenshot: the Timeline with every event, who recorded it and Map links">
+      <div class="placeholder">Screenshot: Timeline</div>
+      <figcaption><b>app-timeline.png</b> — every tap with its time, who made it, and a <b>Map</b> on each one that carries a position. Warnings (away from outlet, no location) sit in the same list.</figcaption>
+    </figure>
+    <ul>
+      <li>The card and the counters update as the driver taps. Arrivals notify you.</li>
+      <li>Open the <b>Timeline</b> at the bottom of the trip for the full record.</li>
+      <li>A stop the driver could not deliver is marked by you: open the stop, <b>Not delivered</b>, give the reason.</li>
+    </ul>
+  </section>
+
+  <section id="s10">
+    <h2>10. Recording for a driver without a phone</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-stop.png" alt="Screenshot: a stop screen with Navigate, Call outlet, the Record card with the arrival and a Map button, Delivered and Not delivered">
+      <div class="placeholder">Screenshot: Stop screen</div>
+      <figcaption><b>app-stop.png</b> — the same stop screen the crew uses. The lead can record on the driver's behalf; the Timeline marks it as recorded at the desk.</figcaption>
+    </figure>
+    <p>When the driver calls in instead of tapping:</p>
+    <ol>
+      <li>After Dispatch, tap <b>Record the start myself (driver has no link or app)</b> when he leaves.</li>
+      <li>Open each stop as he reports it: <b>Arrived</b>, then <b>Delivered</b> (or <b>Not delivered</b> with the reason).</li>
+      <li>When he is back, <b>Record the return myself</b>.</li>
+    </ol>
+  </section>
+
+  <section id="s11">
+    <h2>11. The return</h2>
+    <ul>
+      <li>The <b>driver</b> closes the trip with <b>Back at the hub</b> on the link or in the app, once every stop is delivered or marked not delivered.</li>
+      <li>Your screen says "n stops still to deliver · the driver taps Back at the hub…", then "All stops done · waiting for the driver".</li>
+      <li>The trip moves to <b>Done</b>. Returnables and the paperwork are handled in Odoo as today.</li>
+    </ul>
+  </section>
+
+  <section id="s12">
+    <h2>12. Do and don't</h2>
+    <table>
+      <thead><tr><th>Do</th><th>Don't</th></tr></thead>
+      <tbody>
+        <tr><td>Create tomorrow's trips from the route plans the evening before.</td><td>Don't type the stops by hand when a route plan exists.</td></tr>
+        <tr><td>Put the rental's plate and the driver's phone in when the vehicle arrives.</td><td>Don't dispatch without a driver's phone number: the link has nowhere to go.</td></tr>
+        <tr><td>Share the link before Dispatch so the driver has it when the START button appears.</td><td>Don't tap "Record the start myself" for a driver who has the link.</td></tr>
+        <tr><td>Watch the alerts chip and the Timeline.</td><td>Don't mark Delivered for the driver unless he has no phone at all.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>

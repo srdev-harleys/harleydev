@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dispatch on the phone — Driver and Helper workflow</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+  <a class="back-link" href="user-guide.html">&larr; Back to the Dispatch &amp; Delivery Trips guide</a>
+  <header class="doc-head">
+    <p class="eyebrow">Mobile Workflow — Driver and Helper</p>
+    <h1>Dispatch on the phone: the Driver</h1>
+    <p class="dek">Four taps in a day: <b>START THE TRIP</b> when the vehicle leaves the hub, <b>ARRIVED</b> at each outlet, <b>DEPARTING</b> after the handover, <b>BACK AT THE HUB</b> at the end. The page the driver gets by link shows one big button at a time; own drivers and helpers get the same taps in the Harley's app.</p>
+    <div class="meta">
+      <span><b>Device</b> any phone browser (the link from the warehouse lead), or the Harley's app</span>
+      <span><b>Needs</b> location allowed once; a signal is not needed for every tap</span>
+      <span><b>Companion</b> <a href="mobile-workflow-lead.html">the Warehouse Lead workflow</a></span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Steps</b>
+    <ol>
+      <li><a href="#d1">Open the link</a></li>
+      <li><a href="#d2">Before the desk clears the trip</a></li>
+      <li><a href="#d3">START THE TRIP</a></li>
+      <li><a href="#d4">On the way: Navigate, ARRIVED</a></li>
+      <li><a href="#d5">At the outlet: hand over, DEPARTING</a></li>
+      <li><a href="#d6">A different order, a forgotten tap</a></li>
+      <li><a href="#d7">BACK AT THE HUB</a></li>
+      <li><a href="#d8">Own drivers and helpers: the app</a></li>
+      <li><a href="#d9">What the driver never has to do</a></li>
+    </ol>
+  </nav>
+
+  <section id="d1">
+    <h2>1. Open the link</h2>
+    <figure class="shot">
+      <video controls preload="metadata" poster="media/dispatch-walkthrough-poster.jpg" src="media/dispatch-walkthrough.mp4"></video>
+      <figcaption><b>dispatch-walkthrough.mp4</b> — screen recording of one trip end to end: the warehouse lead on the app (new trip, assign, loading, share link, dispatch), the driver on the link (Start, Arrived, Departing, Back at the hub), then the lead's view on route and the trip under Done. About 3 minutes, no sound.</figcaption>
+    </figure>
+    <p>The warehouse lead sends a message on WhatsApp or SMS with a link. Tap it. It opens in the phone's browser; nothing is installed. When the browser asks, <b>allow location</b>: every tap records where the vehicle was.</p>
+    <div class="callout">
+      <b>Keep the page open</b>
+      The page updates by itself. If it is closed, open the same link again: it remembers where the trip is.
+    </div>
+  </section>
+
+  <section id="d2">
+    <h2>2. Before the desk clears the trip</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-loading.png" alt="Screenshot: the driver link while loading at the hub, with the stops in planned order and no button">
+      <div class="placeholder">Screenshot: link page, "Loading at the hub"</div>
+      <figcaption><b>link-loading.png</b> — the trip number, the vehicle, the day, and today's stops in order with their ETAs. No button yet.</figcaption>
+    </figure>
+    <p>"Loading at the hub" means the vehicle is still being loaded. The START button appears here once the dispatch desk clears the trip.</p>
+  </section>
+
+  <section id="d3">
+    <h2>3. START THE TRIP</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-start.png" alt="Screenshot: the driver link with 'Ready to leave?' and the full-width START THE TRIP button">
+      <div class="placeholder">Screenshot: link page, START THE TRIP</div>
+      <figcaption><b>link-start.png</b> — one button. Tap it as the vehicle leaves the hub.</figcaption>
+    </figure>
+    <p>Tapping Start records the time and the place the vehicle left. The warehouse lead sees the trip go <i>On route</i>.</p>
+  </section>
+
+  <section id="d4">
+    <h2>4. On the way: Navigate, ARRIVED</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-arrived.png" alt="Screenshot: the driver link on route showing the next outlet with its address, Navigate and ARRIVED, and the other stops below with Here instead">
+      <div class="placeholder">Screenshot: link page, next outlet with Navigate and ARRIVED</div>
+      <figcaption><b>link-arrived.png</b> — "Next: stop 1 of 6", the outlet's name and address, <b>Navigate</b>, <b>ARRIVED</b>, and the progress bar.</figcaption>
+    </figure>
+    <ol>
+      <li><b>Navigate</b> opens Google Maps with directions to the outlet.</li>
+      <li>On reaching the outlet, tap <b>ARRIVED</b>. The page checks the distance to the outlet and tells the warehouse lead.</li>
+    </ol>
+  </section>
+
+  <section id="d5">
+    <h2>5. At the outlet: hand over, DEPARTING</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-departing.png" alt="Screenshot: the driver link at an outlet showing 'You are at stop 1 of 6', the arrival time and the DEPARTING button">
+      <div class="placeholder">Screenshot: link page, DEPARTING</div>
+      <figcaption><b>link-departing.png</b> — "Arrived 05:10 PM". Hand the goods over, collect the returnables, then <b>DEPARTING</b>.</figcaption>
+    </figure>
+    <ul>
+      <li>The outlet signs the receipt on its own phone. The driver does not sign anything here.</li>
+      <li>Tap <b>DEPARTING</b> as the vehicle leaves. The stop is done and the next outlet comes up.</li>
+      <li>If the vehicle is late against the ETA, the page says by how many minutes. Nothing to do about it; it is only recorded.</li>
+    </ul>
+  </section>
+
+  <section id="d6">
+    <h2>6. A different order, a forgotten tap</h2>
+    <ul>
+      <li><b>Different order:</b> under "Then" every remaining outlet has a small <b>Here instead</b>. Tap it on the outlet actually reached, then ARRIVED.</li>
+      <li><b>Forgot DEPARTING:</b> just tap ARRIVED at the next outlet. The previous stop is closed by itself.</li>
+      <li><b>No signal:</b> tap anyway. The tap is kept on the phone and sent when the signal is back, with its real time.</li>
+      <li><b>Could not deliver:</b> tell the warehouse lead; the lead marks the stop as not delivered with the reason.</li>
+    </ul>
+  </section>
+
+  <section id="d7">
+    <h2>7. BACK AT THE HUB</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-back.png" alt="Screenshot: the driver link after the last stop with 'All stops done' and the BACK AT THE HUB button, and the delivered stops listed below">
+      <div class="placeholder">Screenshot: link page, BACK AT THE HUB</div>
+      <figcaption><b>link-back.png</b> — "All stops done. 4 of 4 delivered." Tap once the vehicle is back at the hub.</figcaption>
+    </figure>
+    <p>This closes the trip. The warehouse lead's screen shows it as returned. The link stops working a day later.</p>
+  </section>
+
+  <section id="d8">
+    <h2>8. Own drivers and helpers: the app</h2>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-my-trip.png" alt="Screenshot: the Dispatch tab for a driver with the trip and the Start button">
+      <div class="placeholder">Screenshot: Dispatch tab as the driver — the trip, stops in order, Start</div>
+      <figcaption><b>app-my-trip.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-stop.png" alt="Screenshot: a stop screen in the app with Navigate, Call outlet, Delivered and Not delivered">
+      <div class="placeholder">Screenshot: Stop screen in the app</div>
+      <figcaption><b>app-stop.png</b> — the stop screen: <b>Navigate</b>, <b>Call outlet</b>, the record of the arrival with a <b>Map</b> button, <b>Delivered</b>.</figcaption>
+    </figure>
+    <p>A driver or helper signed in to the Harley's app sees the trip under <b>Dispatch</b>. The same four moments, as buttons:</p>
+    <table>
+      <thead><tr><th>Moment</th><th>In the app</th></tr></thead>
+      <tbody>
+        <tr><td>Leaving the hub (after the desk cleared the trip)</td><td><b>Start</b> at the bottom of the trip</td></tr>
+        <tr><td>Reaching an outlet</td><td>Open the stop › <b>Arrived</b></td></tr>
+        <tr><td>Leaving the outlet</td><td><b>Delivered</b>; or <b>Not delivered</b> with a reason; <b>Returnables taken back</b> with the count</td></tr>
+        <tr><td>Back at the hub</td><td><b>Back at hub</b></td></tr>
+      </tbody>
+    </table>
+    <p>With live tracking on, a "Sharing location for trip …" notification stays until the trip is back. Leave it; it ends by itself.</p>
+  </section>
+
+  <section id="d9">
+    <h2>9. What the driver never has to do</h2>
+    <ul>
+      <li>Sign anything on the link. The outlet signs its own receipt.</li>
+      <li>Choose which goods go where. The stops come from the warehouse lead's plan.</li>
+      <li>Type a vehicle number, a time or a place. Every tap records them.</li>
+      <li>Install an app, or log in. The link is enough.</li>
+    </ul>
+  </section>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>

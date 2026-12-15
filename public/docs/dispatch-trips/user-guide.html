@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dispatch &amp; Delivery Trips — Guide for Warehouse Leads, Drivers and Outlets</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+
+  <header class="doc-head">
+    <p class="eyebrow">User Guide — Harleys Odoo 19 Enterprise</p>
+    <h1>Dispatch &amp; Delivery Trips</h1>
+    <p class="dek">Every vehicle that leaves a central store is a <b>Trip</b> with a number. The warehouse lead plans it on the Harley's app, the driver records Start, Arrived, Departing and Back at the hub from a web link or the app, the outlet signs the receipt as today, and Odoo keeps the timeline, the positions and the POD-Ack comparison. This guide walks one vehicle's day, role by role, screen by screen.</p>
+    <div class="meta">
+      <span><b>Audience</b> Warehouse (CS) leads, drivers and helpers, outlet leads, the dispatch desk</span>
+      <span><b>Reading time</b> ~20 minutes</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#overview">The day at a glance</a></li>
+      <li><a href="#roles">Who does what, on which device</a></li>
+      <li><a href="#states">Trip and stop states</a></li>
+      <li><a href="#lead">Warehouse lead: plan, load and dispatch (app)</a></li>
+      <li><a href="#driver">Driver and helper: the road (link or app)</a></li>
+      <li><a href="#outlet">Outlet lead: receive (GRN app)</a></li>
+      <li><a href="#outlet-to-outlet">Outlet-to-outlet delivery</a></li>
+      <li><a href="#desk">The desk in Odoo</a></li>
+      <li><a href="#alerts">Alerts</a></li>
+      <li><a href="#setup">Setting it up</a></li>
+      <li><a href="#not-yet">Not in this phase</a></li>
+      <li><a href="#faq">Common questions</a></li>
+    </ol>
+  </nav>
+
+  <section id="overview">
+    <h2>1. The day at a glance</h2>
+    <figure class="shot">
+      <img src="screenshots/overview.svg" alt="Diagram: the warehouse lead plans, assigns, loads and dispatches on the app; the driver starts, arrives and departs at each outlet and returns on the link; the outlet signs the POD-Ack; the desk monitors in Odoo">
+      <div class="placeholder">Diagram: one vehicle's day across the warehouse lead, the driver, the outlet and the desk</div>
+      <figcaption><b>overview.svg</b> — eight steps, four roles. The lead's steps are on the app, the driver's on the link, the outlet's on the GRN app, and Odoo watches all of it.</figcaption>
+    </figure>
+    <figure class="shot">
+      <video controls preload="metadata" poster="media/dispatch-walkthrough-poster.jpg" src="media/dispatch-walkthrough.mp4"></video>
+      <figcaption><b>dispatch-walkthrough.mp4</b> — screen recording of one trip end to end: the warehouse lead on the app (new trip, assign, loading, share link, dispatch), the driver on the link (Start, Arrived, Departing, Back at the hub), then the lead's view on route and the trip under Done. About 3 minutes, no sound.</figcaption>
+    </figure>
+    <div class="callout">
+      <b>A record only</b>
+      A trip never validates stock. The store validates its transfers in Odoo exactly as today. The trip records which vehicle went, with whom, when it left, when it reached each outlet and when it was back.
+    </div>
+  </section>
+
+  <section id="roles">
+    <h2>2. Who does what, on which device</h2>
+    <table>
+      <thead><tr><th>Role</th><th>Who</th><th>Device</th><th>Set up once in Odoo</th></tr></thead>
+      <tbody>
+        <tr><td><b>Warehouse lead</b></td><td>The CS person who plans the day's vehicles</td><td>Harley's app, <b>Dispatch</b> tab; Odoo for the desk work</td><td>Inventory › Configuration › Dispatch › <b>Dispatch Crew</b>, role Lead, hub = their warehouse</td></tr>
+        <tr><td><b>Driver</b></td><td>An own driver with a login, or a rental driver without one</td><td>Own driver: app, <b>My trip</b>. Rental driver: the <b>driver link</b> in any browser</td><td>Own driver: Dispatch Crew, role Driver. Rental driver: nothing, only his name and phone on the trip</td></tr>
+        <tr><td><b>Helper</b></td><td>The store helper riding on the vehicle</td><td>App, <b>My trip</b></td><td>Dispatch Crew, role Helper</td></tr>
+        <tr><td><b>Outlet lead</b></td><td>Receives the goods at the outlet</td><td>App, GRN / POD-Ack as today</td><td>Already an ACK Employee of the outlet</td></tr>
+        <tr><td><b>Outlet lead, sending</b></td><td>Sends goods from their outlet to another outlet</td><td>App, a <b>Dispatch</b> tab appears next to the GRN tabs</td><td>Dispatch Crew, role Lead, hub = their <b>outlet</b> warehouse</td></tr>
+        <tr><td><b>Desk</b></td><td>Anyone who monitors or corrects</td><td>Odoo › Inventory › Dispatch</td><td>Dispatch User or Dispatch Manager rights</td></tr>
+      </tbody>
+    </table>
+    <p>A phone enrolled at a warehouse shows the Dispatch tab when the employee signed in is in Dispatch Crew for that warehouse. Someone who is also an ACK Employee there sees both the GRN tabs and Dispatch.</p>
+  </section>
+
+  <section id="states">
+    <h2>3. Trip and stop states</h2>
+    <figure class="shot">
+      <img src="screenshots/states.svg" alt="Diagram: the trip cycle Planned, Loading, Cleared to leave, On route, Returned and back to the next trip, with Cancelled in the middle; beside it the per-outlet loop To deliver, Arrived, Departed repeated while on route, with Not delivered as the lead's call">
+      <div class="placeholder">Diagram: the trip cycle, and the Arrived / Departed loop at each outlet</div>
+      <figcaption><b>states.svg</b> — left, the trip's cycle: the lead moves it up to <i>Cleared to leave</i>, the driver's Start takes it <i>On route</i>, the driver's Back at the hub makes it <i>Returned</i>. Right, what repeats at every outlet while on route: <i>To deliver → Arrived → Departed</i>, in any order; <i>Not delivered</i> is marked by the lead.</figcaption>
+    </figure>
+    <table>
+      <thead><tr><th>State</th><th>Who moves it there</th><th>Button</th></tr></thead>
+      <tbody>
+        <tr><td>Planned</td><td>Warehouse lead</td><td><b>New trip</b> (app) or <b>New</b> (Odoo)</td></tr>
+        <tr><td>Loading</td><td>Warehouse lead</td><td><b>Start loading</b></td></tr>
+        <tr><td>Cleared to leave</td><td>Warehouse lead</td><td><b>Loading done</b>, then <b>Dispatch</b>. Refused without a vehicle and a driver.</td></tr>
+        <tr><td>On route</td><td><b>Driver</b></td><td><b>START THE TRIP</b> on the link, or <b>Start</b> in the app. Fallback: the lead's <b>Record start myself</b>.</td></tr>
+        <tr><td>Returned</td><td><b>Driver</b></td><td><b>BACK AT THE HUB</b> on the link, or <b>Back at hub</b> in the app. Fallback: the lead's <b>Record the return myself</b>.</td></tr>
+        <tr><td>Cancelled</td><td>Lead or desk</td><td><b>Cancel</b></td></tr>
+      </tbody>
+    </table>
+    <p>Each stop goes <b>To deliver → Arrived → Delivered</b>, or <b>Not delivered</b> with a reason. Stops can be visited in any order; the planned order and the actual order are both kept.</p>
+  </section>
+
+  <section id="lead">
+    <h2>4. Warehouse lead: plan, load and dispatch (app)</h2>
+    <div class="callout">
+      <b>Step-by-step on the phone</b>
+      The same flow, screen by screen with every button: <a href="mobile-workflow-lead.html">Warehouse Lead workflow</a>. For the crew: <a href="mobile-workflow-driver.html">Driver and Helper workflow</a>.
+    </div>
+
+    <h3>4.1 The trip list</h3>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip-list.png" alt="Screenshot: the Dispatch tab with Today and Tomorrow, the search box, trip cards and the New trip button">
+      <div class="placeholder">Screenshot: Dispatch tab — Today / Tomorrow, search box, one card per trip, New trip button</div>
+      <figcaption><b>app-trip-list.png</b> — the trip number is the headline of each card, with the status chip at the right, then the plate, the day, Interstate or Rental tags, the crew and the progress "delivered x / y".</figcaption>
+    </figure>
+    <p>The <b>search box</b> matches the trip number, the plate, a crew name, the day or the state, and works on the saved list when there is no signal.</p>
+
+    <h3>4.2 Create the trip</h3>
+    <ol>
+      <li>Tap <b>New trip</b>.</li>
+      <li>Pick <b>Today</b> or <b>Tomorrow</b>.</li>
+      <li>Pick a <b>Route plan</b> (for example <i>HYD Route 1 – GP-SP</i>, each shown with its stop count) or <b>Blank</b>.</li>
+      <li>Tap <b>Create trip</b>.</li>
+    </ol>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-new-trip.png" alt="Screenshot: the New trip sheet with Today / Tomorrow and the list of route plans">
+      <div class="placeholder">Screenshot: New trip sheet — day, route plans with stop counts, Blank, Create trip</div>
+      <figcaption><b>app-new-trip.png</b> — the vehicle, driver and helpers are not asked here. The plan's usual vehicle and driver land on the trip as defaults and are set or changed with <b>Assign</b>.</figcaption>
+    </figure>
+    <p>The trip gets its number, for example <b>HYD-CS/TRIP/00021</b>, and from the plan: the stops in order, each with its ETA and ETD, the loading window and the dispatch-by time.</p>
+
+    <h3>4.3 The trip screen</h3>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip.png" alt="Screenshot: a planned trip with the header, the counters, the stops in order, the Add stops button and the Start loading button">
+      <div class="placeholder">Screenshot: Trip screen (lead) — header with Assign and Share link, counters, stops, Add stops, action bar</div>
+      <figcaption><b>app-trip.png</b> — the action bar at the bottom shows only the next step: <b>Start loading</b>, then <b>Loading done</b>, then <b>Dispatch</b>.</figcaption>
+    </figure>
+    <ul>
+      <li><b>Header:</b> trip number, status chip, plate, day, tags, crew line, <b>Share link</b> and <b>Assign</b>.</li>
+      <li><b>Counters:</b> stops · delivered · to go · not delivered · late.</li>
+      <li><b>Before it leaves</b> (only when something is missing): interstate paperwork not ready. It never blocks.</li>
+      <li><b>Stops</b> in planned order, each with its ETA, the outlet code and an interstate tag. <b>Add stops</b> sits under the list while the trip is at the hub.</li>
+      <li><b>Top bar:</b> the share icon sends the trip's details as text; <b>Timeline</b> shows every event.</li>
+    </ul>
+
+    <h3>4.4 Assign the vehicle and the crew</h3>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-assign.png" alt="Screenshot: the Assign sheet with vehicle number, rental switch, driver, helpers, live tracking and note">
+      <div class="placeholder">Screenshot: Assign sheet — Vehicle number, Rental, Driver (own or rental name + phone), Helpers, Live tracking, Note, Save</div>
+      <figcaption><b>app-assign.png</b></figcaption>
+    </figure>
+    <ul>
+      <li><b>Vehicle number:</b> type the plate. A rental plate Odoo does not know yet is created on the spot. Tick <b>Rental</b> when it is one.</li>
+      <li><b>Driver:</b> pick an own driver, or type the rental driver's <b>name and phone</b>. The phone is what the link is shared to.</li>
+      <li><b>Helpers:</b> pick from the crew. With a long crew list, type two or three letters to narrow it.</li>
+      <li><b>Live tracking:</b> the crew's phone shares its position every few minutes while on route.</li>
+      <li><b>Save.</b> The vehicle and the crew can be changed any time until <b>Dispatch</b>, on the app or in Odoo.</li>
+    </ul>
+    <div class="callout">
+      <b>Rental vehicles</b>
+      The plate of a rental is often known only when it reaches the warehouse. Create the trip from the route plan early, and put the plate and the driver in when the vehicle arrives.
+    </div>
+
+    <h3>4.5 Adjust the stops</h3>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-add-stops.png" alt="Screenshot: the Add stops sheet with the searchable outlet list and tick boxes">
+      <div class="placeholder">Screenshot: Add stops sheet — search, outlet name, code, city, Interstate flag, tick boxes, Add</div>
+      <figcaption><b>app-add-stops.png</b> — only the hub's own outlets are offered, plus the companies the hub is set to <i>Also Deliver For</i>.</figcaption>
+    </figure>
+    <p>Tick the outlets and tap <b>Add</b>; they go to the end of the plan. A stop still to visit can be taken off from its own screen with <b>Remove</b>.</p>
+
+    <h3>4.6 Loading</h3>
+    <ol>
+      <li><b>Start loading.</b> The time is recorded and the trip is <i>Loading</i>.</li>
+      <li>Open a stop and tap <b>Loaded</b> with the number of packages (optional, per stop).</li>
+      <li><b>Loading done.</b> The time is recorded.</li>
+    </ol>
+    <p>Meanwhile the store validates the transfers in Odoo as today (Stock → Transit, or the interstate delivery order). For an interstate trip, <b>Vehicle to E-way Bills</b> on the trip form in Odoo copies the plate onto the pending e-way bills.</p>
+
+    <h3>4.7 Share the link with the driver</h3>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-share-link.png" alt="Screenshot: the Share link chooser with Driver, a helper and Someone else, then the phone's share sheet">
+      <div class="placeholder">Screenshot: Share link — Driver / helper / Someone else, then the phone's share sheet (WhatsApp, SMS, …)</div>
+      <figcaption><b>app-share-link.png</b></figcaption>
+    </figure>
+    <ol>
+      <li>Tap <b>Share link</b> and choose <b>Driver</b>, a <b>helper</b> or <b>Someone else</b> (the choice is only noted on the timeline).</li>
+      <li>The phone's share sheet opens. Pick WhatsApp, SMS or any other app.</li>
+      <li>The message tells the driver: <i>tap Start when you leave the hub, Arrived on reaching an outlet, Departing when you leave after handing over, Back at the hub when you are back.</i></li>
+    </ol>
+    <p>Own drivers and helpers with the app do not need the link: they see the trip under <b>My trip</b>.</p>
+
+    <h3>4.8 Dispatch</h3>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-dispatch-confirm.png" alt="Screenshot: the Dispatch confirmation listing the vehicle, the driver and the helpers">
+      <div class="placeholder">Screenshot: "Dispatch HYD-CS/TRIP/…?" confirmation with vehicle, driver and helpers</div>
+      <figcaption><b>app-dispatch-confirm.png</b></figcaption>
+    </figure>
+    <ul>
+      <li><b>Dispatch</b> clears the trip: it is <i>Cleared to leave</i> and the vehicle and crew are locked.</li>
+      <li>It is refused, with a message, when loading is not done or when the vehicle or the driver is missing: "Pick the vehicle and the driver of HYD-CS/TRIP/… first."</li>
+      <li>The trip is <i>On route</i> only when the <b>driver</b> taps Start. If the driver has neither the link nor the app, the lead uses <b>Record the start myself</b>.</li>
+    </ul>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip-cleared.png" alt="Screenshot: the trip after Dispatch, cleared and waiting for the driver's Start, with Share link with the driver and the fallback">
+      <div class="placeholder">Screenshot: Trip screen, cleared to leave</div>
+      <figcaption><b>app-trip-cleared.png</b> — cleared; the action bar offers <b>Share link with the driver</b> and the fallback.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-trip-onroute.png" alt="Screenshot: the lead's view of an on-route trip with actual times, the last position and the outlet the vehicle is at">
+      <div class="placeholder">Screenshot: Trip screen, on route</div>
+      <figcaption><b>app-trip-onroute.png</b> — on route: actual times, <b>Vehicle seen</b> with a Map button, the outlet it is at, stops to deliver first and done below.</figcaption>
+    </figure>
+  </section>
+
+  <section id="driver">
+    <h2>5. Driver and helper: the road (link or app)</h2>
+
+    <h3>5.1 The driver link</h3>
+    <p>The link opens in any phone browser, nothing to install. It asks for the location once and uses it on every tap. It shows <b>one big button at a time</b>.</p>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-loading.png" alt="Screenshot: the driver link before clearance, 'Loading at the hub', stops listed, no button">
+      <div class="placeholder">Screenshot: driver link — Loading at the hub</div>
+      <figcaption><b>link-loading.png</b> — before the lead's Dispatch: the stops, and no button.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-start.png" alt="Screenshot: the driver link after clearance with the stops listed and the full-width START THE TRIP button">
+      <div class="placeholder">Screenshot: driver link — trip number, stops, full-width START THE TRIP</div>
+      <figcaption><b>link-start.png</b> — cleared: one button.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-arrived.png" alt="Screenshot: the driver link on route showing the next outlet, Navigate and ARRIVED">
+      <div class="placeholder">Screenshot: driver link on route — next outlet with ETA, Navigate, ARRIVED, the other stops below with Here instead</div>
+      <figcaption><b>link-arrived.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-departing.png" alt="Screenshot: the driver link at an outlet with the arrived time and the DEPARTING button">
+      <div class="placeholder">Screenshot: driver link at an outlet — "Arrived hh:mm", DEPARTING</div>
+      <figcaption><b>link-departing.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/link-back.png" alt="Screenshot: the driver link after the last stop with the BACK AT THE HUB button">
+      <div class="placeholder">Screenshot: driver link after the last stop — BACK AT THE HUB</div>
+      <figcaption><b>link-back.png</b></figcaption>
+    </figure>
+    <table>
+      <thead><tr><th>Moment</th><th>The page shows</th><th>Tap</th></tr></thead>
+      <tbody>
+        <tr><td>Before clearance</td><td>"Loading at the hub", the stops listed</td><td>Nothing yet</td></tr>
+        <tr><td>Cleared</td><td>Full-width <b>START THE TRIP</b></td><td>Start: the trip is <i>On route</i>, time and place recorded</td></tr>
+        <tr><td>On route</td><td>The next outlet with its ETA, <b>Navigate</b> (Google Maps)</td><td><b>ARRIVED</b>: the distance to the outlet is checked; the lead is told</td></tr>
+        <tr><td>At the outlet</td><td>"Arrived hh:mm"</td><td><b>DEPARTING</b> after the handover: the stop is <i>Delivered</i>. "n min after the ETA" shows when late</td></tr>
+        <tr><td>A different order</td><td>The other pending stops below, each with a small <b>Here instead</b></td><td>Tap it at the outlet actually reached</td></tr>
+        <tr><td>All stops done</td><td>Full-width <b>BACK AT THE HUB</b></td><td>The trip is <i>Returned</i></td></tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <b>Forgot Departing?</b>
+      Tapping Arrived at the next outlet closes the previous stop by itself, and the timeline says so. Taps made without signal are kept and sent when the signal is back.
+    </div>
+
+    <h3>5.2 My trip in the app (own drivers and helpers)</h3>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-my-trip.png" alt="Screenshot: My trip in the app with the stops in order and the Start button">
+      <div class="placeholder">Screenshot: Dispatch tab for a driver or helper — the trip card, stops in order, Start / Back at hub</div>
+      <figcaption><b>app-my-trip.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-stop.png" alt="Screenshot: a stop screen with Navigate, Call outlet, Arrived, Delivered, Not delivered and Returnables">
+      <div class="placeholder">Screenshot: Stop screen — banner, ETA, Navigate, Call outlet, Arrived / Delivered / Not delivered, Returnables taken back, Record card with Map buttons</div>
+      <figcaption><b>app-stop.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img class="phone" src="screenshots/app-timeline.png" alt="Screenshot: the Timeline in the app with every event and Map links">
+      <div class="placeholder">Screenshot: Timeline in the app</div>
+      <figcaption><b>app-timeline.png</b> — the Timeline at the bottom of every trip: each tap with its time, who made it, and a Map link.</figcaption>
+    </figure>
+    <ul>
+      <li><b>Start</b> once the lead has cleared the trip; <b>Back at hub</b> after the last stop.</li>
+      <li>On a stop: <b>Navigate</b>, <b>Call outlet</b>, <b>Arrived</b>, <b>Delivered</b>, <b>Not delivered</b> (a reason is required), <b>Returnables taken back</b> (count and note).</li>
+      <li><b>Map</b> buttons sit next to every recorded position.</li>
+      <li>With live tracking on, a "Sharing location for trip …" notification runs until the trip is returned.</li>
+    </ul>
+  </section>
+
+  <section id="outlet">
+    <h2>6. Outlet lead: receive (GRN app)</h2>
+    <p>Nothing changes in how goods are received. The outlet lead receives and signs the POD-Ack on the outlet phone as today.</p>
+    <figure class="shot">
+      <img class="phone" src="screenshots/grn-slip-trip-card.png" alt="Screenshot: the receipt slip with the trip card showing the trip number, vehicle, crew and arrival time">
+      <div class="placeholder">Screenshot: receipt slip — trip card with trip number, plate, crew to call, "arrived hh:mm"</div>
+      <figcaption><b>grn-slip-trip-card.png</b> — the one new thing: when the transfer came on a trip, the slip shows which one, the vehicle, the crew to call and when it arrived.</figcaption>
+    </figure>
+    <p>Odoo compares the vehicle's arrival and departure with the outlet's signing time. A receipt signed before the vehicle arrived, or still unsigned long after it left, is flagged and the warehouse lead is alerted (see <a href="#desk">the desk</a>, <i>Stops vs POD-Ack</i>).</p>
+  </section>
+
+  <section id="outlet-to-outlet">
+    <h2>7. Outlet-to-outlet delivery</h2>
+    <p>When an outlet sends goods to another outlet, the sending outlet is the hub of that trip. Same screens, same taps.</p>
+    <h3>Setup once</h3>
+    <ul>
+      <li>Inventory › Configuration › Dispatch › <b>Dispatch Crew</b>: add the outlet lead with role <b>Lead</b> and hub = <b>their outlet warehouse</b>. Their phone, already enrolled at the outlet for GRN, now shows a <b>Dispatch</b> tab next to the GRN tabs.</li>
+      <li>Optional: a <b>Route Plan</b> with that outlet as hub, when the same run repeats.</li>
+      <li>The receiving outlet must be in the same company, unless the sending outlet's warehouse is set to <i>Also Deliver For</i> the other company.</li>
+    </ul>
+    <h3>The flow</h3>
+    <table>
+      <thead><tr><th>#</th><th>Role</th><th>Device</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Sending outlet lead</td><td>App › Dispatch</td><td><b>New trip</b> → Blank → <b>Add stops</b> → tick the receiving outlet(s)</td></tr>
+        <tr><td>2</td><td>Sending outlet lead</td><td>App</td><td><b>Assign</b>: plate, driver name and phone, helper</td></tr>
+        <tr><td>3</td><td>Sending outlet lead</td><td>App</td><td><b>Start loading</b> → <b>Loading done</b></td></tr>
+        <tr><td>4</td><td>Sending outlet lead</td><td>Odoo / GRN app</td><td>Create and validate the internal transfer to the other outlet as today</td></tr>
+        <tr><td>5</td><td>Sending outlet lead</td><td>App</td><td><b>Share link</b> to the driver → <b>Dispatch</b></td></tr>
+        <tr><td>6</td><td>Driver / helper</td><td>Link or app</td><td><b>START THE TRIP</b> → <b>ARRIVED</b> → <b>DEPARTING</b> → <b>BACK AT THE HUB</b> (back at the sending outlet)</td></tr>
+        <tr><td>7</td><td>Receiving outlet lead</td><td>App › GRN</td><td>Receive and sign the POD-Ack as today</td></tr>
+        <tr><td>8</td><td>Sending outlet lead</td><td>App</td><td>Follows the card: delivered x / y, alerts, <b>Timeline</b></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="desk">
+    <h2>8. The desk in Odoo</h2>
+    <p>Everything the app does can also be done or corrected here, and this is where the record is read.</p>
+
+    <h3>8.1 Inventory › Dispatch › Trips</h3>
+    <figure class="shot">
+      <img src="screenshots/odoo-trips-list.png" alt="Screenshot: the Trips list in Odoo with number, date, hub, vehicle, crew, state and progress">
+      <div class="placeholder">Screenshot: Inventory › Dispatch › Trips list with filters</div>
+      <figcaption><b>odoo-trips-list.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/odoo-trip-form.png" alt="Screenshot: a trip form in Odoo with the header buttons, the fields and the Stops tab">
+      <div class="placeholder">Screenshot: Trip form — header buttons by state, Route Plan, vehicle and crew, planned and actual times, last position, Stops tab</div>
+      <figcaption><b>odoo-trip-form.png</b></figcaption>
+    </figure>
+    <ul>
+      <li><b>Header buttons</b> follow the state: Start Loading, Loading Done, Dispatch, Record Start (fallback), Back at Hub (fallback), Print Trip Sheet, Send Driver Link (WhatsApp), Vehicle to E-way Bills, Save as Route Plan, Cancel, Back to Planned.</li>
+      <li><b>Route Plan</b> on a new trip fills the stops, the times and the usual crew. The <b>Dispatch Lead</b> defaults to you.</li>
+      <li><b>Stops</b> tab: planned order and actual visit number, ETA and ETD, arrived, delivered, late by, distance from the outlet, POD state and gap, reason when not delivered, returnables.</li>
+      <li><b>Timeline</b> tab: every event with its time, who recorded it, from where (app, desk or link) and a <b>Map</b> link.</li>
+      <li>The last position of the vehicle with <b>Open in Google Maps</b>, when tracking is on.</li>
+    </ul>
+    <figure class="shot">
+      <img src="screenshots/odoo-trip-timeline.png" alt="Screenshot: the Timeline tab of a trip with events and Map links">
+      <div class="placeholder">Screenshot: Trip form, Timeline tab — events with time, who, source and Map</div>
+      <figcaption><b>odoo-trip-timeline.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/odoo-trip-sheet.png" alt="Screenshot: the printed Trip Sheet">
+      <div class="placeholder">Screenshot: Print Trip Sheet — the daily route plan sheet with trip number, vehicle, crew, times and the stops</div>
+      <figcaption><b>odoo-trip-sheet.png</b> — the familiar paper sheet, generated from the trip.</figcaption>
+    </figure>
+
+    <h3>8.2 Inventory › Dispatch › Route Plans</h3>
+    <figure class="shot">
+      <img src="screenshots/odoo-route-plan.png" alt="Screenshot: a route plan form with the hub, usual vehicle and driver, times and the stop lines with ETA and ETD">
+      <div class="placeholder">Screenshot: Route Plan form — hub, usual vehicle and driver, loading window, stop lines with ETA / ETD shown as 5:30 AM</div>
+      <figcaption><b>odoo-route-plan.png</b></figcaption>
+    </figure>
+    <p>A route plan is the reusable shape of a run: hub, name, <b>usual</b> vehicle and driver (defaults only), loading window, dispatch-by and return-by times, and the stops with ETA, ETD, route instruction and remark. The Pan-India plans (HYD, BLR, MUM, PUN, NCR, VJW) are loaded from the route-plan workbook.</p>
+
+    <h3>8.3 Inventory › Dispatch › Stops vs POD-Ack</h3>
+    <figure class="shot">
+      <img src="screenshots/odoo-stops-vs-pod.png" alt="Screenshot: the Stops vs POD-Ack list with arrived, delivered, signed and gap columns">
+      <div class="placeholder">Screenshot: Stops vs POD-Ack — outlet, trip, vehicle, arrived, delivered, POD signed, gap, flag</div>
+      <figcaption><b>odoo-stops-vs-pod.png</b> — filters: <i>Signed before arrival</i> and <i>Unsigned after delivery</i>.</figcaption>
+    </figure>
+  </section>
+
+  <section id="alerts">
+    <h2>9. Alerts</h2>
+    <p>Every five minutes Odoo checks the live trips and tells the warehouse lead's phone about:</p>
+    <ul>
+      <li><b>Late dispatch</b> — past the dispatch-by time and still at the hub.</li>
+      <li><b>Return overdue</b> — past the return cut-off and not back.</li>
+      <li><b>POD unsigned</b> — delivered, and the outlet has not signed after the set minutes.</li>
+      <li><b>Far from the outlet</b> — Arrived tapped outside the geofence.</li>
+      <li><b>Tracking stale</b> — no position for a while on a tracked trip.</li>
+    </ul>
+    <p>Arrivals also notify the lead. The trip card shows the alert count.</p>
+  </section>
+
+  <section id="setup">
+    <h2>10. Setting it up</h2>
+    <p>Inventory › Configuration › Dispatch.</p>
+    <figure class="shot">
+      <img src="screenshots/odoo-crew.png" alt="Screenshot: the Dispatch Crew list">
+      <div class="placeholder">Screenshot: Dispatch Crew — employee, role, hubs, licence</div>
+      <figcaption><b>odoo-crew.png</b></figcaption>
+    </figure>
+    <figure class="shot">
+      <img src="screenshots/odoo-settings.png" alt="Screenshot: the Dispatch section of Inventory settings">
+      <div class="placeholder">Screenshot: Settings › Inventory › Dispatch — loading window, geofence, unsigned minutes, ping interval, driver link address</div>
+      <figcaption><b>odoo-settings.png</b></figcaption>
+    </figure>
+    <table>
+      <thead><tr><th>Screen</th><th>What to set</th></tr></thead>
+      <tbody>
+        <tr><td><b>Dispatch Crew</b></td><td>Every lead, driver and helper, their role and the hubs they serve. Drivers: licence number and expiry.</td></tr>
+        <tr><td><b>Vehicles</b></td><td>Own vehicles with their size (20 ft, 10 ft, 8 ft). Rentals can be created from the app when they arrive.</td></tr>
+        <tr><td><b>Warehouses</b> › <i>Also Delivers For</i></td><td>A hub that serves another company's outlets (HR-CS serves Delhi and UP).</td></tr>
+        <tr><td><b>Operation Types</b> › <i>Dispatch Planner</i></td><td>The transfer types that belong on a trip at each hub (Stock → Transit, Delivery Orders).</td></tr>
+        <tr><td><b>Settings</b> › Dispatch</td><td>Loading window and return cut-off, geofence radius, unsigned-POD minutes, ping interval and retention, the driver link address.</td></tr>
+        <tr><td><b>Setup Export / Import</b></td><td>Carries all of the above, the outlet coordinates and the route plans from one environment to the next as one file.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="not-yet">
+    <h2>11. Not in this phase</h2>
+    <ul>
+      <li>Choosing in the app which transfers or GRNs ride on a trip, and returnables per stop. These stay in Odoo as today.</li>
+      <li>A map view of the route and the live position. Today each recorded point opens in Google Maps.</li>
+      <li>Route optimisation and "arriving soon" messages to outlets.</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>12. Common questions</h2>
+    <p><b>The rental driver has no smartphone.</b> The lead records for him: <b>Record start myself</b>, the stop buttons on the lead's phone, and <b>Record the return myself</b>. The timeline marks these as recorded at the desk.</p>
+    <p><b>The vehicle changed after the trip was created.</b> Change it with <b>Assign</b> any time before Dispatch. After Dispatch, cancel the trip and make a new one, or ask the desk to use <b>Back to Planned</b>.</p>
+    <p><b>The driver reached outlets in a different order.</b> Tap <b>Here instead</b> on the outlet actually reached. Both orders are kept.</p>
+    <p><b>Dispatch is refused.</b> Loading must be done, and the trip needs a vehicle and a driver. The message says which is missing.</p>
+    <p><b>The link page does not ask for location.</b> Location in a browser works only on a secure (https) address. The driver link address in Settings must be the https one.</p>
+    <p><b>Can an outlet see where the vehicle is?</b> Not in this phase. The warehouse lead and the desk can, when tracking is on.</p>
+  </section>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>

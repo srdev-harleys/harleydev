@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dispatch &amp; Delivery Trips — Implementation Reference</title>
+<link rel="stylesheet" href="../assets/styles/main.css">
+</head>
+<body>
+<div class="page">
+  <a class="back-link" href="../index.html">&larr; Back to documentation home</a>
+  <header class="doc-head">
+    <p class="eyebrow">Implementation Reference — Harleys Odoo 19 Enterprise</p>
+    <h1>Dispatch &amp; Delivery Trips</h1>
+    <p class="dek">How a vehicle's day is recorded in <code>harleys_dispatch</code>: the trip and stop models, the strict step order enforced in one place, the device-token API the Flutter app uses, the public driver link, the POD-Ack comparison, the alert cron, the setup transfer wizard, and what the app does on its side. Records only: no stock is ever validated by a trip.</p>
+    <div class="meta">
+      <span><b>Module</b> harleys_dispatch 19.0.1.0.0 (depends on fleet, harleys_mobile_challan, l10n_in_ewaybill_stock, sale_purchase_stock_inter_company_rules)</span>
+      <span><b>Status</b> On <code>dev</code>, not yet promoted. App side in harleys_mobile 6.1.0 (build 25)</span>
+      <span><b>Scope</b> harleys.dispatch.trip / .stop / .route / .route.stop / .crew / .event / .ping, plus extensions of stock.picking, stock.picking.type, stock.warehouse, fleet.vehicle, res.partner, harleys.challan, harleys.mobile.device, harleys.app.employee</span>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#problem">The problem, and the one rule</a></li>
+      <li><a href="#architecture">Architecture</a></li>
+      <li><a href="#model">Data model</a></li>
+      <li><a href="#steps">The step order, in one place</a></li>
+      <li><a href="#transfers">How transfers attach to a stop</a></li>
+      <li><a href="#api">Device-token API</a></li>
+      <li><a href="#link">The driver link</a></li>
+      <li><a href="#pod">POD-Ack comparison</a></li>
+      <li><a href="#alerts">Alerts and the cron</a></li>
+      <li><a href="#security">Security</a></li>
+      <li><a href="#settings">Settings</a></li>
+      <li><a href="#setup">Setup Export / Import</a></li>
+      <li><a href="#app">The app side</a></li>
+      <li><a href="#files">File map</a></li>
+      <li><a href="#conventions">Conventions and gotchas</a></li>
+    </ol>
+  </nav>
+
+  <section id="problem">
+    <h2>1. The problem, and the one rule</h2>
+    <p>Before: route plans on paper, no trip number, the vehicle number typed by hand on e-way bills, no link between the vehicle and the outlet's POD-Ack, no idea where a vehicle is. After: one <code>harleys.dispatch.trip</code> per vehicle leaving a hub, with ordered stops, a crew, timestamps and coordinates for every step, and the outlet's signing time next to the vehicle's arrival.</p>
+    <div class="callout">
+      <b>The one rule: records only</b>
+      A trip never calls <code>button_validate</code> or changes a move. Transfers are attached to stops (<code>stock.picking.dispatch_stop_id</code>) so the sheet and the slip can show them, and their state is displayed, never driven. <code>test_records_only</code> asserts the picking states are unchanged across a full trip.
+    </div>
+  </section>
+
+  <section id="architecture">
+    <h2>2. Architecture</h2>
+    <figure class="shot">
+      <img src="screenshots/overview.svg" alt="Diagram: the lead on the app, the driver on the link, the outlet on the GRN app and the desk in Odoo, all writing to the same trip">
+      <div class="placeholder">Diagram: four clients, one trip record</div>
+      <figcaption><b>overview.svg</b> — four clients write to the same trip through the same model methods.</figcaption>
+    </figure>
+    <ul>
+      <li><b>Own module, own trip model.</b> Not <code>stock.picking.batch</code>: a batch takes one picking type and one company and is done when its pickings are validated; a trip goes on after validation (on route, returned) and may span companies (interstate).</li>
+      <li><b>Plugs into the mobile API</b> by subclassing <code>MobileChallanApi</code> from <code>harleys_mobile_challan</code>, the same pattern as <code>harleys_custom</code>. Every hook needed there (<code>_config</code>, <code>_slip_data</code>, <code>_app_role</code>, <code>_app_central</code>, <code>_setup_sections</code>) is an overridable method, so the challan module is not edited.</li>
+      <li><b>All business rules live on the models.</b> The controllers parse payloads and call <code>trip._check_in(...)</code>, <code>trip._assign_vals(...)</code>, <code>trip._add_stops(...)</code>; the Odoo form buttons call the same methods. There is no rule that holds on one surface and not the others.</li>
+      <li><b>Three clients:</b> the Flutter app (device-token API, <code>central=True</code>), the public driver link (token in the URL, vanilla JS, no login), and the Odoo backend (form views, a QWeb trip sheet, a hidden OWL planner kept for phase 2).</li>
+    </ul>
+  </section>
+
+  <section id="model">
+    <h2>3. Data model</h2>
+    <table>
+      <thead><tr><th>Model</th><th>Purpose and key fields</th></tr></thead>
+      <tbody>
+        <tr><td><code>harleys.dispatch.trip</code><br>(mail.thread)</td><td><code>name</code> = <i>HUB/TRIP/00001</i> from a per-hub sequence, set in <code>create</code>. <code>date</code>, <code>hub_id</code> (default: the first warehouse with planner types), <code>kind</code> intrastate/interstate (computed from the stops), <code>vehicle_id</code> (fleet), <code>vehicle_plate</code>/<code>ownership</code> (related), <code>driver_id</code> or <code>driver_name</code>+<code>driver_phone</code> (rental), <code>helper_ids</code>, <code>lead_id</code> (default: the acting employee), <code>route_id</code>, planned <code>loading_start</code>/<code>loading_end</code>/<code>dispatch_by</code>/<code>return_by</code> (float hours), actual <code>loading_started_at</code>/<code>loading_done_at</code>/<code>cleared_at</code>/<code>dispatched_at</code>/<code>returned_at</code>, <code>state</code> planned → loading → ready → on_route → returned / cancel, <code>tracking</code>, last ping lat/lon/at + <code>map_url</code>, <code>driver_token</code> (indexed), LR number and transporter, <code>stop_ids</code>, <code>event_ids</code>, <code>picking_ids</code>/<code>move_ids</code> (computed through the stops), <code>alert_count</code> (one <code>_read_group</code>).</td></tr>
+        <tr><td><code>harleys.dispatch.stop</code></td><td><code>trip_id</code>, <code>sequence</code> (planned), <code>partner_id</code> (the outlet's warehouse partner, the key), <code>warehouse_id</code> (computed, company-aware), <code>interstate</code>, <code>eta</code>/<code>etd</code>, <code>remark</code>, <code>picking_ids</code> (sending legs) and <code>receipt_ids</code> (receiving legs), <code>loaded_at</code>+<code>packages</code>, <code>arrived_at</code> (+lat/lon, <code>distance_m</code>, <code>far</code>), <code>delivered_at</code> (+lat/lon), <code>skipped_reason</code>, <code>returnables</code>, <code>state</code> pending/arrived/delivered/skipped, <code>visit_number</code> and <code>delay_min</code> (not stored), POD fields (below).</td></tr>
+        <tr><td><code>harleys.dispatch.route</code> + <code>.route.stop</code></td><td>Reusable plan: hub, name, <b>usual</b> vehicle/driver/helpers (defaults only), <code>TIME_FIELDS</code>, stop lines with <code>STOP_PLAN_FIELDS</code> (<code>sequence</code>, <code>remark</code>, <code>eta</code>, <code>etd</code>). <code>_trip_vals()</code> turns a plan into trip values; <code>_plan_vals(trip)</code> does the reverse for <i>Save as Route Plan</i>. <code>served_company_ids</code> (related to the hub) drives the partner domain in the views.</td></tr>
+        <tr><td><code>harleys.dispatch.crew</code></td><td><code>employee_id</code> (unique), <code>role</code> lead/driver/helper, <code>hub_ids</code>, licence number and expiry. Membership here is what gives a phone the dispatch role.</td></tr>
+        <tr><td><code>harleys.dispatch.event</code></td><td>Timeline and alert feed in one: <code>trip_id</code>, <code>stop_id</code>, <code>kind</code> (<code>EVENT_KINDS</code>: assigned, changed, cancelled, loading_started, loading_done, cleared, dispatched, loaded, arrived, delivered, skipped, returnables, pod_signed, returned, link_sent, and the alerts late_dispatch, unsigned, far_from_outlet, cutoff_near, overdue, tracking_stale), <code>level</code>, <code>at</code> (the phone's time), <code>employee_id</code>, <code>source</code> app/desk/link, lat/lon + <code>map_url</code>, <code>client_ref</code> (unique per trip: resending is idempotent).</td></tr>
+        <tr><td><code>harleys.dispatch.ping</code></td><td>Live tracking: trip, employee, lat, lon, accuracy, speed, at. Vacuumed after <code>ping_days</code>.</td></tr>
+        <tr><td><code>stock.picking</code> (+)</td><td><code>dispatch_stop_id</code> ("Sent On", the sending leg) and <code>delivery_stop_id</code> ("Delivered By", the receiving leg, written by the stop), with related trip, vehicle, arrival, POD gap and flag for the POD-Ack list.</td></tr>
+        <tr><td><code>stock.picking.type</code> (+)</td><td><code>dispatch_planner</code>: the operation types whose transfers belong on a trip at that hub (Stock → Transit and Delivery Orders at HYD-CS and BLR-CS).</td></tr>
+        <tr><td><code>stock.warehouse</code> (+)</td><td><code>dispatch_company_ids</code> "Also Delivers For"; <code>_dispatch_companies()</code>, <code>_dispatch_outlets()</code> (the warehouses this hub may stop at), <code>_is_interstate_for(hub)</code>; <code>_app_role()</code> returns <code>'dispatch'</code> for a hub with crew and no other role; <code>_app_central()</code> adds such hubs.</td></tr>
+        <tr><td><code>fleet.vehicle</code> (+)</td><td><code>dispatch_ownership</code> own/rental, <code>rental_vendor_id</code>, <code>plate_key</code> (stored, indexed, normalised plate) with <code>_by_plate()</code> and <code>_dispatch_vehicle(number)</code> (find or create a rental).</td></tr>
+        <tr><td><code>res.partner</code> (+)</td><td><code>dispatch_warehouse_ids</code>: the warehouses whose address this partner is, for the outlet domains.</td></tr>
+        <tr><td><code>harleys.challan</code> (+)</td><td><code>_sign()</code> override: after <code>super()</code>, the delivery stop's POD fields are recomputed and a <code>pod_signed</code> event is logged.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="steps">
+    <h2>4. The step order, in one place</h2>
+    <p>Every state change goes through <code>trip._check_in(kind, employee=None, source='desk', at=None, stop=None, ...)</code>, which dispatches to <code>_trip_step</code> (loading_started, loading_done, cleared, dispatched, returned) or <code>_stop_step</code> (loaded, arrived, delivered, skipped, returnables). <code>TRIP_STEPS</code> maps each kind to the states it may come from, the state it leads to and the timestamp it stamps; <code>STEP_HINTS</code> (lazily translated) gives the user the next step when the order is wrong.</p>
+    <table>
+      <thead><tr><th>Kind</th><th>From</th><th>Extra rule</th><th>To</th></tr></thead>
+      <tbody>
+        <tr><td>loading_started</td><td>planned</td><td></td><td>loading</td></tr>
+        <tr><td>loading_done</td><td>loading</td><td></td><td>loading (stamps <code>loading_done_at</code>)</td></tr>
+        <tr><td>cleared</td><td>loading</td><td><code>loading_done_at</code> set; vehicle and driver (employee or rental name) set. Receipts are linked here.</td><td>ready</td></tr>
+        <tr><td>dispatched</td><td>ready</td><td>Arrived on a stop while <i>ready</i> implies it: the trip leaves now.</td><td>on_route</td></tr>
+        <tr><td>arrived / delivered / skipped</td><td>on_route</td><td>Arriving at a stop while another is still <i>arrived</i> closes that one as delivered and notes it.</td><td>stop states</td></tr>
+        <tr><td>returned</td><td>on_route</td><td>No stop pending or arrived.</td><td>returned</td></tr>
+      </tbody>
+    </table>
+    <p>The Odoo form buttons (<code>action_start_loading</code>, <code>action_loading_done</code>, <code>action_dispatch</code>, <code>action_start</code>, <code>action_return</code>) are one-liners onto <code>_check_in</code>. <code>action_reset</code> (Back to Planned) and the stop's reset log a <code>changed</code> event. Who may record what is checked in <code>_can_check_in(crew)</code>: the lead of the hub, or the trip's own crew.</p>
+  </section>
+
+  <section id="transfers">
+    <h2>5. How transfers attach to a stop</h2>
+    <ol>
+      <li><code>_pool(hub, date)</code>: the day's pickings on the hub's planner operation types, not yet on any stop.</li>
+      <li><code>_pull_transfers(stops)</code> groups the pool once by <code>picking._dispatch_partner()</code> (the destination warehouse's partner) and attaches each group to the stop with that partner. Called when stops are added from a route plan, the app's outlet picker, or the Odoo form.</li>
+      <li><code>_remove_stops</code> frees the pickings (<code>dispatch_stop_id = False</code>) for another trip.</li>
+      <li><code>stop._link_receipts()</code> finds the receiving leg: intrastate through <code>move_ids.move_dest_ids.picking_id</code>, interstate through <code>sale_id.auto_purchase_order_id</code> → the PO's receipts. Run at clearance, so a receipt made after planning is still found.</li>
+    </ol>
+    <p>The goods summary (<code>load_summary</code>, <code>goods_lines</code>) is still computed and sent to the app and the link, but the app's "Goods on board" widgets are hidden until phase 2 (which transfers ride on which vehicle is then chosen explicitly).</p>
+  </section>
+
+  <section id="api">
+    <h2>6. Device-token API</h2>
+    <p>All routes are <code>@api_route(..., central=True)</code> on <code>DispatchApi(MobileChallanApi)</code>: the device token identifies the phone and the employee; <code>_check_crew(trip, crew)</code> decides lead vs crew access. Errors are <code>UserError</code>s mapped by <code>error_response</code> (shared with the challan module) to 403 / 404 / 409 with the message as JSON.</p>
+    <table>
+      <thead><tr><th>Route</th><th>Who</th><th>Does</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /dispatch/trips?state=open|done</code></td><td>lead: the hub's trips today and tomorrow; crew: their own</td><td>List of <code>_trip_data</code> (spreads <code>trip._header_dict()</code>)</td></tr>
+        <tr><td><code>GET /dispatch/trips/&lt;id&gt;</code></td><td>lead or crew of the trip</td><td>Trip with stops (<code>_stop_data</code> = <code>stop._to_dict()</code> + phone, delay, transfers), documents, events, load</td></tr>
+        <tr><td><code>GET /dispatch/options</code></td><td>lead</td><td>Vehicles and crew of the hub for the Assign sheet</td></tr>
+        <tr><td><code>GET /dispatch/outlets</code></td><td>lead</td><td><code>hub._dispatch_outlets()</code> for the Add stops picker</td></tr>
+        <tr><td><code>POST /dispatch/trips</code></td><td>lead</td><td>New trip: day, <code>route_id</code> or blank; <code>lead_id</code> = the caller; from a plan via <code>planner_from_route(route_id, date, vals)</code></td></tr>
+        <tr><td><code>POST /dispatch/trips/&lt;id&gt;/stops</code></td><td>lead</td><td><code>add</code> partner ids (validated against the hub's outlets) / <code>remove</code> stop ids</td></tr>
+        <tr><td><code>POST /dispatch/trips/&lt;id&gt;/assign</code></td><td>lead</td><td><code>trip._assign_vals(data, hub)</code>: vehicle id or plate (rental created), driver id or name+phone, helpers of the hub only, tracking, note</td></tr>
+        <tr><td><code>POST /dispatch/trips/&lt;id&gt;/driver-link</code></td><td>lead</td><td>Mints <code>driver_token</code> if needed; returns <code>{url, message}</code>, noting who it was shared with</td></tr>
+        <tr><td><code>POST /dispatch/trips/&lt;id&gt;/event</code></td><td>lead or crew</td><td>Trip step: <code>{kind, client_ref, at, lat, lon}</code> via <code>check_in_vals</code></td></tr>
+        <tr><td><code>POST /dispatch/stops/&lt;id&gt;/event</code></td><td>lead or crew</td><td>Stop step: same payload + <code>packages</code>, <code>reason</code>, <code>returnables</code></td></tr>
+        <tr><td><code>POST /dispatch/trips/&lt;id&gt;/pings</code></td><td>crew (or the lead's phone that dispatched)</td><td>Batched positions via <code>pings_payload</code></td></tr>
+        <tr><td><code>GET /dispatch/alerts?after=&lt;event id&gt;</code></td><td>lead: the hub's; crew: their trips'</td><td>Alert-worthy events for local notifications</td></tr>
+      </tbody>
+    </table>
+    <p><code>_config</code> adds <code>dispatch: {role, hub, ping_minutes}</code> to the phone config, and turns production and materials off for a crew-only phone. <code>_slip_data</code> adds the trip card to the outlet's receipt slip.</p>
+  </section>
+
+  <section id="link">
+    <h2>7. The driver link</h2>
+    <ul>
+      <li><code>GET /harleys/dispatch/link/&lt;token&gt;</code> (public) renders <code>driver_link_page</code> (QWeb, no web client) with <code>static/src/link/driver_link.js</code>, cache-busted by the module version.</li>
+      <li><code>/data</code>, <code>/event</code> and <code>/pings</code> under the same token are wrapped by <code>link_route</code>: public, no CSRF, a <code>UserError</code> rolls back and returns the error with the fresh page data (409), so the page re-renders instead of showing a stack.</li>
+      <li><code>_from_link_token</code> resolves the trip (sudo) until it is cancelled, or a day after it returned.</li>
+      <li>The page shows one action: nothing before clearance, <b>START THE TRIP</b> when ready, <b>ARRIVED</b> / <b>DEPARTING</b> on route with the other pending stops and a <b>Here instead</b> each, <b>BACK AT THE HUB</b> once no stop is pending. Every tap sends <code>client_ref</code>, the phone's time and the position; <code>navigator.geolocation</code> needs https, so <code>link_base_url</code> must be the https address.</li>
+    </ul>
+  </section>
+
+  <section id="pod">
+    <h2>8. POD-Ack comparison</h2>
+    <p>On each stop, from its <code>receipt_ids</code> (the receiving legs): <code>pod_first_at</code> from <code>slip_signed_at</code> (fallback <code>date_done</code> for CS warehouses without a GRN phone), <code>pod_state</code> none/partial/signed, <code>pod_gap_min</code> = signed − delivered (or − arrived), <code>pod_flag</code> ok / waiting / unsigned / signed before arrival. <code>_compute_pod</code> runs as sudo once over the recordset. The <b>Stops vs POD-Ack</b> action lists stops with these columns and filters; the POD-Ack picking list gets the related columns from <code>stock.picking</code>.</p>
+  </section>
+
+  <section id="alerts">
+    <h2>9. Alerts and the cron</h2>
+    <p><code>ir_cron_dispatch_alerts</code> every 5 minutes calls <code>_cron_alerts()</code>: trips of the last two days (a UTC prefilter, then the hub's local day via <code>hub_today</code>), then late dispatch, cut-off near / overdue, unsigned POD (<code>unsigned_minutes</code>; overdue stops are written in one batch), tracking stale (<code>stale_minutes</code>). One event per (trip or stop, kind), so nothing repeats. Arrivals (<code>far_from_outlet</code> included) are logged at check-in time. The app polls <code>/dispatch/alerts</code> every 2 minutes while open and about every 15 minutes in the background, and raises a local notification per new event.</p>
+  </section>
+
+  <section id="security">
+    <h2>10. Security</h2>
+    <ul>
+      <li>Groups <code>group_dispatch_user</code> and <code>group_dispatch_manager</code> under the Dispatch privilege; the manager implies the user and gets the setup wizard.</li>
+      <li>Company record rules on trips, stops, routes, <b>events and pings</b> (<code>trip_id.company_id in company_ids</code>), so a desk user of one company does not read another's timeline. <code>test_app_config_and_lists</code> checks it with a Karnataka desk user.</li>
+      <li>The API runs as the phone's user scope through the challan module's token; the link runs public with the trip sudo'd by its token only.</li>
+      <li><code>action_copy_vehicle_to_ewaybills</code> writes as the logged-in user, not superuser.</li>
+      <li>Stops are validated against <code>hub._dispatch_outlets()</code> in <code>_add_stops</code>; helpers and drivers against the hub's crew in <code>_assign_vals</code>.</li>
+    </ul>
+  </section>
+
+  <section id="settings">
+    <h2>11. Settings</h2>
+    <p><code>res.config.settings</code> → <code>ir.config_parameter</code>, read through <code>dispatch_param(env, key)</code>:</p>
+    <table>
+      <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>harleys_dispatch.loading_start / loading_end / dispatch_by / return_by</code></td><td>Default planned times of day (float hours) for a trip without a route plan</td></tr>
+        <tr><td><code>harleys_dispatch.geofence_m</code></td><td>Arrived further than this from the outlet's coordinates is flagged far (default 300)</td></tr>
+        <tr><td><code>harleys_dispatch.unsigned_minutes</code></td><td>Minutes after delivery before an unsigned POD alerts (default 30)</td></tr>
+        <tr><td><code>harleys_dispatch.ping_minutes / stale_minutes / ping_days</code></td><td>Tracking interval, staleness threshold, ping retention</td></tr>
+        <tr><td><code>harleys_dispatch.link_base_url</code></td><td>The public https address the driver link is built on (per environment; not exported)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="setup">
+    <h2>12. Setup Export / Import</h2>
+    <p><code>harleys.dispatch.setup</code> (transient, Inventory › Configuration › Dispatch › Setup Export / Import, also a button in Settings). Tickable sections: settings, hubs (planner types, Also Delivers For), outlet coordinates, vehicles, crew, route plans. The export is one JSON file with <b>no database ids</b>: warehouses by code and company name, employees by barcode or name, vehicles by plate, companies by name. Import upserts; anything missing on the target is reported as skipped. <b>Check Only</b> runs the import inside a savepoint and rolls it back, so the log can be read on staging or production before anything is saved. A CSV alternative for the standard Import screen is in <i>Delivery docs/odoo_import_2026-12-15</i>.</p>
+  </section>
+
+  <section id="app">
+    <h2>13. The app side (harleys_mobile)</h2>
+    <table>
+      <thead><tr><th>File</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td><code>lib/screens/dispatch.dart</code></td><td>The Dispatch tab: <code>TripList</code> (Today / Tomorrow, search, offline cache), the trip screen for the lead and for the crew, the New trip, Assign, Add stops and Share link sheets, the stop screen, the timeline, <code>openMaps()</code>. The action bar shows only the next step; the lead's on-route view offers the return as a fallback only.</td></tr>
+        <tr><td><code>lib/tracking.dart</code></td><td>Live tracking with <code>geolocator</code>: a position stream under a foreground-service notification, pings batched every <code>ping_minutes</code>, resumed after the app was closed while a trip is on route.</td></tr>
+        <tr><td><code>lib/alerts.dart</code></td><td>One poller for orders and dispatch: 2 minutes while open, workmanager about every 15 minutes, a dispatch notification channel; tapping opens the trip.</td></tr>
+        <tr><td><code>lib/store.dart</code></td><td>The outbox: check-ins queued with <code>client_ref</code> and the phone's time, sent when signal returns.</td></tr>
+        <tr><td><code>lib/screens/home.dart</code>, <code>setup.dart</code>, <code>slip.dart</code>, <code>receipt.dart</code></td><td>The Dispatch tab when <code>config['dispatch']</code> is set (the only tab on a crew-only phone), crew setup without a section, the trip card on the receipt slip.</td></tr>
+      </tbody>
+    </table>
+    <p>Build for the Moto on the office network with <code>-P appVariant=local -P cleartext=true --dart-define=SERVER_URL=http://192.168.10.10:8069</code>; production builds must use <code>SERVER_URL=https://harleys.odoo.com</code>.</p>
+  </section>
+
+  <section id="files">
+    <h2>14. File map</h2>
+    <table>
+      <thead><tr><th>Path</th><th>Contents</th></tr></thead>
+      <tbody>
+        <tr><td><code>models/dispatch_trip.py</code></td><td>Trip and stop: helpers (<code>phone_digits</code>, <code>hub_tz</code>, <code>hub_today</code>, <code>hours_label</code>, <code>load_summary</code>), the step machine, messages, the trip sheet data, the planner methods, the cron</td></tr>
+        <tr><td><code>models/dispatch_route.py</code></td><td>Route plans, <code>TIME_FIELDS</code>, <code>STOP_PLAN_FIELDS</code>, <code>_trip_vals</code> / <code>_plan_vals</code></td></tr>
+        <tr><td><code>models/dispatch_event.py</code></td><td>Events, <code>EVENT_KINDS</code>, <code>ALERT_LEVELS</code>, <code>maps_url()</code>; pings</td></tr>
+        <tr><td><code>models/dispatch_crew.py</code></td><td>Crew; warehouse, device and app-employee extensions (roles, outlets, Also Delivers For)</td></tr>
+        <tr><td><code>models/fleet_vehicle.py</code>, <code>stock_picking.py</code> (also the <code>harleys.challan</code> sign hook), <code>res_partner.py</code>, <code>res_config_settings.py</code></td><td>Extensions</td></tr>
+        <tr><td><code>controllers/api.py</code></td><td><code>DispatchApi</code> (device-token routes) and <code>DriverLink</code> (public link routes), payload parsers, <code>link_route</code></td></tr>
+        <tr><td><code>views/</code></td><td>Trip, route, crew, warehouse, picking views, menus, settings, the driver link QWeb page</td></tr>
+        <tr><td><code>report/trip_sheet.xml</code></td><td>The printed Trip Sheet</td></tr>
+        <tr><td><code>wizard/dispatch_setup.py</code></td><td>Setup Export / Import</td></tr>
+        <tr><td><code>static/src/link/driver_link.js</code></td><td>The link page script; <code>static/src/planner/</code> is the hidden phase-2 board</td></tr>
+        <tr><td><code>data/</code></td><td>Sequences, settings defaults, the Truck brand with its 20 ft / 10 ft / 8 ft / Rental models, the cron</td></tr>
+        <tr><td><code>tests/test_dispatch.py</code></td><td>12 tests (HttpCase): planner, route plans, setup transfer, vehicles by number, records only, the API (config and lists, assign and links, plan stops, check-ins), POD and alerts, late dispatch, the driver link</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="conventions">
+    <h2>15. Conventions and gotchas</h2>
+    <ul>
+      <li><b>Timestamps:</b> every check-in carries the phone's <code>at</code>; the server stores it, not its own clock, so queued offline taps keep their real time. Day boundaries use the hub's timezone (<code>hub_today</code>), never server UTC.</li>
+      <li><b>Idempotency:</b> <code>client_ref</code> is unique per trip; resending an event returns the existing one.</li>
+      <li><b>Plates:</b> compare through <code>plate_key</code> (normalised, stored, indexed), never <code>license_plate</code> text.</li>
+      <li><b>Outlets:</b> a stop's partner must be a warehouse address of a company the hub serves. Interstate is <code>warehouse._is_interstate_for(hub)</code>, one definition.</li>
+      <li><b>Serialisers:</b> <code>trip._header_dict()</code> and <code>stop._to_dict()</code> feed the app, the link and the planner; add a field there, not in a controller.</li>
+      <li><b>Translations:</b> <code>STEP_HINTS</code> uses <code>LazyTranslate</code>; state labels come from <code>_description_selection</code>.</li>
+      <li><b>Upgrades:</b> the link page template and the views live in the database; a code change to them needs <code>-u harleys_dispatch</code>, a controller change needs a restart. A missing <code>plate_key</code> column means the module was restarted but not upgraded.</li>
+      <li><b>Tests:</b> run on a scratch database (<code>-d rt_pr2 -u harleys_dispatch --test-tags /harleys_dispatch --stop-after-init</code>), never on a live one. The API decorator refactor touched <code>harleys_mobile_challan</code>, so run its 25 tests as well.</li>
+    </ul>
+  </section>
+
+</div>
+<script type="module" src="../assets/scripts/main.js"></script>
+</body>
+</html>

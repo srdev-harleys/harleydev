@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 560" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b4a5c"/></marker>
+  </defs>
+  <rect width="1240" height="560" fill="#ffffff"/>
+  <text x="20" y="34" font-size="22" font-weight="700" fill="#0f2a4a">One vehicle's day: who does what, where</text>
+
+  <!-- lanes -->
+  <g>
+    <rect x="20" y="60" width="1200" height="110" rx="8" fill="#eef4fb"/>
+    <rect x="20" y="180" width="1200" height="110" rx="8" fill="#fff6e6"/>
+    <rect x="20" y="300" width="1200" height="110" rx="8" fill="#eaf5ee"/>
+    <rect x="20" y="420" width="1200" height="110" rx="8" fill="#f3f0f8"/>
+    <text x="34" y="86" font-weight="700" fill="#0f2a4a">Warehouse lead</text><text x="34" y="106" fill="#3b4a5c">Harley's app · Dispatch tab</text>
+    <text x="34" y="206" font-weight="700" fill="#7a4a00">Driver / helper</text><text x="34" y="226" fill="#3b4a5c">Driver link (browser) or app</text>
+    <text x="34" y="326" font-weight="700" fill="#1e5a3a">Outlet lead</text><text x="34" y="346" fill="#3b4a5c">GRN / POD-Ack app, as today</text>
+    <text x="34" y="446" font-weight="700" fill="#4b3a7a">Desk</text><text x="34" y="466" fill="#3b4a5c">Odoo › Inventory › Dispatch</text>
+  </g>
+
+  <!-- lead boxes -->
+  <g fill="#ffffff" stroke="#0f2a4a" stroke-width="1.5">
+    <rect x="250" y="80" width="150" height="70" rx="8"/>
+    <rect x="430" y="80" width="150" height="70" rx="8"/>
+    <rect x="610" y="80" width="150" height="70" rx="8"/>
+    <rect x="790" y="80" width="170" height="70" rx="8"/>
+  </g>
+  <g fill="#0f2a4a" text-anchor="middle">
+    <text x="325" y="108" font-weight="700">1. New trip</text><text x="325" y="130" font-size="13">from a route plan</text>
+    <text x="505" y="108" font-weight="700">2. Assign</text><text x="505" y="130" font-size="13">vehicle, driver, helpers</text>
+    <text x="685" y="108" font-weight="700">3. Loading</text><text x="685" y="130" font-size="13">Start → Loading done</text>
+    <text x="875" y="108" font-weight="700">4. Share link · Dispatch</text><text x="875" y="130" font-size="13">cleared to leave</text>
+  </g>
+
+  <!-- driver boxes -->
+  <g fill="#ffffff" stroke="#b8700e" stroke-width="1.5">
+    <rect x="250" y="200" width="150" height="70" rx="8"/>
+    <rect x="430" y="200" width="330" height="70" rx="8"/>
+    <rect x="790" y="200" width="170" height="70" rx="8"/>
+  </g>
+  <g fill="#7a4a00" text-anchor="middle">
+    <text x="325" y="228" font-weight="700">5. START THE TRIP</text><text x="325" y="250" font-size="13">time and place recorded</text>
+    <text x="595" y="228" font-weight="700">6. ARRIVED → DEPARTING, outlet by outlet</text><text x="595" y="250" font-size="13">Navigate · geofence · late by ETA · offline safe</text>
+    <text x="875" y="228" font-weight="700">8. BACK AT THE HUB</text><text x="875" y="250" font-size="13">trip Returned</text>
+  </g>
+
+  <!-- outlet box -->
+  <rect x="430" y="320" width="330" height="70" rx="8" fill="#ffffff" stroke="#1e5a3a" stroke-width="1.5"/>
+  <g fill="#1e5a3a" text-anchor="middle">
+    <text x="595" y="348" font-weight="700">7. Receive and sign the POD-Ack</text><text x="595" y="370" font-size="13">slip shows the trip, vehicle and arrival time</text>
+  </g>
+
+  <!-- desk box -->
+  <rect x="250" y="440" width="710" height="70" rx="8" fill="#ffffff" stroke="#4b3a7a" stroke-width="1.5"/>
+  <g fill="#4b3a7a" text-anchor="middle">
+    <text x="605" y="468" font-weight="700">Trips · Stops · Timeline with map · Print Trip Sheet · Stops vs POD-Ack · alerts every 5 min</text>
+    <text x="605" y="490" font-size="13">monitors all along; fallback buttons if the driver has no link or app</text>
+  </g>
+
+  <!-- arrows -->
+  <g stroke="#3b4a5c" stroke-width="1.8" fill="none" marker-end="url(#a)">
+    <path d="M400,115 L430,115"/>
+    <path d="M580,115 L610,115"/>
+    <path d="M760,115 L790,115"/>
+    <path d="M875,150 L875,175 L325,175 L325,200"/>
+    <path d="M400,235 L430,235"/>
+    <path d="M760,235 L790,235"/>
+    <path d="M595,270 L595,320"/>
+    <path d="M875,270 L875,420"/>
+  </g>
+
+  <!-- states -->
+  <g font-size="12" fill="#3b4a5c">
+    <text x="1000" y="92" font-weight="700">Trip states</text>
+    <text x="1000" y="112">Planned → Loading → Cleared</text>
+    <text x="1000" y="132">→ On route → Returned</text>
+    <text x="1000" y="152">(Cancelled from the hub)</text>
+    <text x="1000" y="212" font-weight="700">Stop states</text>
+    <text x="1000" y="232">To deliver → Arrived</text>
+    <text x="1000" y="252">→ Delivered / Not delivered</text>
+    <text x="1000" y="332" font-weight="700">Outlet to outlet</text>
+    <text x="1000" y="352">the sending outlet's lead</text>
+    <text x="1000" y="372">plays row 1; same taps</text>
+  </g>
+  <text x="20" y="550" font-size="12" fill="#6b7785">Records only: the trip never validates stock. Transfers are validated in Odoo as today.</text>
+</svg>
