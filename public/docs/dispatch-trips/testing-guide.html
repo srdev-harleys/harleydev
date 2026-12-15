@@ -90,7 +90,7 @@ odoo-bin -c odoo.conf -d &lt;scratch&gt; --db-filter='^&lt;scratch&gt;$' -u harl
         <tr><td>L1</td><td>Dispatch tab › <b>New trip</b> › Today › pick the route plan › <b>Create trip</b>.</td><td>A card with a trip number (HUB/TRIP/number) in bold, status <b>Planned</b>. The trip has the plan's stops in order with their ETAs. The sheet did not ask for a vehicle or driver.</td></tr>
         <tr><td>L2</td><td>Open the trip. Tap <b>Assign</b>; type a plate Odoo does not know, tick Rental, type a driver name and phone, pick the helper, switch Live tracking on, <b>Save</b>.</td><td>The header shows the plate with a Rental tag, the driver and the helper. In Odoo the vehicle exists under Vehicles as a rental.</td></tr>
         <tr><td>L3</td><td><b>Assign</b> again and change the driver to the own driver.</td><td>Saved. The Timeline has an "assigned" line for each change.</td></tr>
-        <tr><td>L4</td><td>Tap <b>Add stops</b>; search by an outlet's code; tick one; <b>Add</b>.</td><td>Only outlets of the hub's company (and its Also-Delivers-For companies) are listed; people, users and GST partners are not. The new stop is last.</td></tr>
+        <tr><td>L4</td><td>Tap <b>Add stops</b>; search by an outlet's code; tick one; <b>Add</b>.</td><td>Only outlets of the hub's company (and its Also-Delivers-For companies) are listed; the Central Productions (<code>*-CP</code>), people, users and GST partners are not. The new stop is last.</td></tr>
         <tr><td>L5</td><td>Open the added stop › <b>Remove</b>.</td><td>The stop is gone; the others keep their order.</td></tr>
         <tr><td>L6</td><td>Tap <b>Dispatch</b> before loading.</td><td>Refused: the message names the next step (start loading).</td></tr>
         <tr><td>L7</td><td><b>Start loading</b>, then <b>Loading done</b>.</td><td>Status <b>Loading</b>; the action bar shows one button at a time. Both times appear on the Timeline.</td></tr>
@@ -160,7 +160,7 @@ odoo-bin -c odoo.conf -d &lt;scratch&gt; --db-filter='^&lt;scratch&gt;$' -u harl
       <thead><tr><th>ID</th><th>Do this</th><th>Expect</th></tr></thead>
       <tbody>
         <tr><td>X1</td><td>Add the test outlet's lead to Dispatch Crew as Lead with hub = that outlet. Reopen the app on the outlet's phone.</td><td>A <b>Dispatch</b> tab appears next to the GRN tabs.</td></tr>
-        <tr><td>X2</td><td>New trip › Blank › Add stops.</td><td>Only outlets of the same company are offered; the outlet itself is not.</td></tr>
+        <tr><td>X2</td><td>New trip › Blank › Add stops.</td><td>Only outlets of the same company are offered; the outlet itself and the Central Production are not.</td></tr>
         <tr><td>X3</td><td>Run L2, L7, L9, L11 and K2 to K9 from this outlet.</td><td>Same behaviour; the trip number starts with the outlet's code. BACK AT THE HUB returns it to the outlet.</td></tr>
       </tbody>
     </table>
