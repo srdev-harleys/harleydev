@@ -28,7 +28,7 @@
       "download": "harleys-grn.apk",
       "icon": "phone",
       "status": "Online",
-      "environment": "Production · harleys.odoo.com · v6.1.0 · 22.4 MB",
+      "environment": "Production · harleys.odoo.com · v6.1.1 · 22.3 MB",
       "featured": true
     },
     {
@@ -99,6 +99,13 @@
     }
   ],
   "recentUpdates": [
+    {
+      "date": "2026-12-18",
+      "title": "Harley's GRN app v6.1.1: receive at once, raise issues in rounds",
+      "description": "Receipts are received in one tap: Received and Sign takes every item as dispatched. Anything off is raised after signing with Raise Issue, as many times as needed within 3 hours: pick Not Received when an item did not come at all, or just write a remark. Items already raised are locked. Download and install over the old app; your setup and unsent changes stay.",
+      "link": "downloads/harleys-grn.apk",
+      "linkLabel": "Download v6.1.1"
+    },
     {
       "date": "2026-11-25",
       "title": "Harleys Projects (Web) is live",
