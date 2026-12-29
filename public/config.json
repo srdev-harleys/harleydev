@@ -28,15 +28,15 @@
       "download": "harleys-grn.apk",
       "icon": "phone",
       "status": "Online",
-      "environment": "Production · harleys.odoo.com · v6.1.1 · 22.3 MB",
+      "environment": "Production · harleys.odoo.com · v7.0.0 · 17.7 MB · the last app download: later changes come from Odoo",
       "featured": true
     },
     {
       "name": "Harley's GRN App (Web)",
-      "url": "app/",
+      "url": "https://harleys.odoo.com/harleys/app/",
       "icon": "phone",
       "status": "Online",
-      "environment": "Production · harleys.odoo.com · open in Chrome, then Add to Home screen / Install",
+      "environment": "Production · served from Odoo at /harleys/app · pick UAT, Integration or Dev on the setup screen",
       "featured": true
     },
     {
@@ -46,14 +46,6 @@
       "icon": "phone",
       "status": "Online",
       "environment": "Integration Testing · harley_test2 · v7.0.0 · 17.7 MB · installs beside the usual app as Harley's Integration",
-      "featured": true
-    },
-    {
-      "name": "Harley's GRN App 7.0 (Integration, Web)",
-      "url": "https://harleys-harley-test2-43371296.dev.odoo.com/harleys/app/",
-      "icon": "phone",
-      "status": "Online",
-      "environment": "Integration Testing · served from Odoo at /harleys/app · v7.0.0",
       "featured": true
     },
     {
@@ -116,6 +108,13 @@
     }
   ],
   "recentUpdates": [
+    {
+      "date": "2026-12-29",
+      "title": "Harley's GRN app v7.0: the app now opens from Odoo",
+      "description": "Install 7.0 over the old app once; your setup and unsent changes stay. From now on the app is served by Odoo, so new features reach your phone without another download. Dispatch stops show the day's indents, a trip leaves on its date only, and custom orders follow what is done in Odoo. On a browser, open the Web app and pick the Odoo.",
+      "link": "downloads/harleys-grn.apk",
+      "linkLabel": "Download v7.0"
+    },
     {
       "date": "2026-12-18",
       "title": "Harley's GRN app v6.1.1: receive at once, raise issues in rounds",

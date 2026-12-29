@@ -17,16 +17,20 @@ const projectsOdoo = projectsEnv ? new URL(projectsEnv.url).origin : (process.en
 // Next.js; these rewrites only give the HTML pages their clean URLs. The customers' ordering site
 // is its own project (harleys_custom_orders).
 const nextConfig: NextConfig = {
-  // /app/ must stay /app/: it is the web app's scope, so an installed shortcut opens without a URL bar.
-  skipTrailingSlashRedirect: true,
   devIndicators: false, // no Next.js badge on the pages while testing
+  // The GRN web app is served by each Odoo at /harleys/app/ (7.0 on): the old /app link and its installed
+  // shortcuts go to production's, and the app reads config.json's environments from here for its picker.
+  async redirects() {
+    return [{ source: '/app/:path*', destination: `${production}/harleys/app/`, permanent: false }];
+  },
+  async headers() {
+    return [{ source: '/config.json', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }] }];
+  },
   async rewrites() {
     return [
       { source: '/', destination: '/index.html' },
       { source: '/updates', destination: '/updates.html' },
       { source: '/audit', destination: '/audit.html' },
-      { source: '/app', destination: '/app/index.html' },
-      { source: '/app/', destination: '/app/index.html' },
       { source: '/projects', destination: '/projects/index.html' },
       { source: '/projects/', destination: '/projects/index.html' },
       // Projects app: every Odoo route it calls (/web/..., /mail/...), so the session cookie is this site's own.
