@@ -40,15 +40,6 @@
       "featured": true
     },
     {
-      "name": "Harley's GRN App 7.0 (Integration, Android)",
-      "url": "downloads/harleys-grn-7.0-integration.apk",
-      "download": "harleys-grn-7.0-integration.apk",
-      "icon": "phone",
-      "status": "Online",
-      "environment": "Integration Testing · harley_test2 · v7.0.0 · 17.7 MB · installs beside the usual app as Harley's Integration",
-      "featured": true
-    },
-    {
       "name": "Harleys Projects (Android)",
       "url": "downloads/harleys-projects.apk",
       "download": "harleys-projects.apk",
